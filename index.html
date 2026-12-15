@@ -593,7 +593,7 @@ body{font-style:italic}
     <button class="nav-b" data-nav="precios"><svg class="i"><use href="#i-tag"/></svg>Listas de Precios</button>
     <button class="nav-b" data-nav="clientes"><svg class="i"><use href="#i-users"/></svg>Lista de Clientes</button>
     <button class="nav-b" data-nav="taller"><svg class="i"><use href="#i-box"/></svg>Taller</button>
-    <button class="nav-b only-admin" data-nav="stats"><svg class="i"><use href="#i-chart"/></svg>Estadísticas</button>
+    <button class="nav-b only-admin" data-nav="stats"><svg class="i"><use href="#i-chart"/></svg>Finanzas</button>
     <div class="grow"></div>
     <button class="sync-btn side-s" data-act="sync" data-sbtn hidden aria-label="Sincronizar"><span>S</span><b class="badge" data-pend hidden></b></button>
     <div class="who"><b data-who-name></b><span data-who-role></span></div>
@@ -672,10 +672,12 @@ body{font-style:italic}
           <div class="seg" role="group" aria-label="Sección del taller" id="tl-tabs"></div>
           <div id="tl-body" class="view"></div>
         </section>
-        <section class="view" id="v-stats" aria-label="Estadísticas" hidden>
-          <div class="page-head"><h1 class="h-page">Estadísticas</h1><button class="btn primary sm" data-act="export-xlsx"><svg class="i"><use href="#i-download"/></svg>Descargar Excel</button></div>
+        <section class="view" id="v-stats" aria-label="Finanzas" hidden>
+          <div class="page-head"><h1 class="h-page">Finanzas</h1><button class="btn primary sm" data-act="export-xlsx" id="btn-export"><svg class="i"><use href="#i-download"/></svg>Descargar Excel</button></div>
+          <div class="seg" role="group" aria-label="Sección de finanzas" id="fz-tabs"></div>
           <div class="chips" id="s-chips" role="group" aria-label="Periodo"></div>
           <div id="s-body" class="view"></div>
+          <div id="fz-body" class="view" hidden></div>
         </section>
 
       </div>
@@ -687,7 +689,7 @@ body{font-style:italic}
         <button class="tab" data-nav="precios"><svg class="i"><use href="#i-tag"/></svg>Listas de Precios</button>
         <button class="tab" data-nav="clientes"><svg class="i"><use href="#i-users"/></svg>Lista de Clientes</button>
         <button class="tab" data-nav="taller"><svg class="i"><use href="#i-box"/></svg>Taller</button>
-        <button class="tab only-admin" data-nav="stats"><svg class="i"><use href="#i-chart"/></svg>Estadísticas</button>
+        <button class="tab only-admin" data-nav="stats"><svg class="i"><use href="#i-chart"/></svg>Finanzas</button>
       </div>
     </nav>
   </div>
@@ -1300,7 +1302,7 @@ function renderActive() {
   else if (VIEW === 'precios') renderPrecios();
   else if (VIEW === 'clientes') renderClientes();
   else if (VIEW === 'taller') renderTaller();
-  else if (VIEW === 'stats') renderStats();
+  else if (VIEW === 'stats') renderFinanzas();
 }
 
 /* ============ NOTAS: borrador ============ */
@@ -2243,7 +2245,8 @@ function renderStats() {
   const { from, to } = periodRange(SF.p);
   const all = notasList(); const notas = all.filter(n => String(n.fecha) >= from && String(n.fecha) <= to);
   const proc = all.filter(n => estOf(n) === 'proceso').length; const porCobrar = all.reduce((a, n) => a + restoDe(n.total || 0, n.pagos), 0), nSaldo = all.filter(n => restoDe(n.total || 0, n.pagos) > 0).length;
-  const ahora = '<div class="now"><span class="stag proceso">En proceso ahora <b class="num">' + proc + '</b></span><span class="stag p-pendiente">Por cobrar <b class="num">' + money(porCobrar) + '</b> · ' + nSaldo + (nSaldo === 1 ? ' nota' : ' notas') + '</span></div>';
+  let ahora = '<div class="now"><span class="stag proceso">En proceso ahora <b class="num">' + proc + '</b></span><span class="stag p-pendiente">Por cobrar <b class="num">' + money(porCobrar) + '</b> · ' + nSaldo + (nSaldo === 1 ? ' nota' : ' notas') + '</span></div>';
+  ahora += atencionHTML();
   if (!notas.length) {
     $('#s-body').innerHTML = ahora + '<div class="card empty"><strong>Sin notas en este periodo</strong><span>Las estadísticas se calculan con las notas que guardes.</span><button class="btn primary" data-nav="notas" style="margin-top:10px">Crear una nota</button></div>'; return;
   }
@@ -2261,6 +2264,7 @@ function renderStats() {
     const c = cli[n.clienteId] || (cli[n.clienteId] = { name: cname(n), v: 0, g: 0 }); c.v++; c.g += nt;
   });
   const nCli = Object.keys(cli).length;
+  let gastosP = 0; Object.keys(S.gastos).forEach(id => { const g = S.gastos[id]; if (!g.anulado && String(g.fecha) >= from && String(g.fecha) <= to) gastosP += +g.monto || 0; });
   let cobrado = 0; const byM = {}; all.forEach(n => (n.pagos || []).forEach(p => { if (String(p.fecha) >= from && String(p.fecha) <= to) { cobrado += p.monto; byM[p.metodo] = (byM[p.metodo] || 0) + p.monto; } }));
   const sm = clientStatsMap(); const recurrentes = Object.keys(cli).filter(id => (sm[id] ? sm[id].visitas : 0) >= 2).length;
   const rango = SF.p === 'todo' ? 'todo el historial' : fmtDate(from, { day: 'numeric', month: 'short' }) + ' al ' + fmtDate(to, { day: 'numeric', month: 'short' });
@@ -2268,7 +2272,9 @@ function renderStats() {
     '<div class="kpi"><b class="num">' + money(cobrado) + '</b><span>Cobrado en el periodo</span></div>' +
     '<div class="kpi"><b class="num">' + money(ventas / notas.length) + '</b><span>Ticket promedio</span></div>' +
     '<div class="kpi"><b class="num">' + money(costoT) + '</b><span>Costos · ' + (ventas ? Math.round(costoT / ventas * 100) : 0) + '% de las ventas</span></div>' +
-    '<div class="kpi"><b class="num">' + money(util) + '</b><span>Utilidad (ventas − costos) · ' + (ventas ? Math.round(util / ventas * 100) : 0) + '%</span></div>' +
+    '<div class="kpi"><b class="num">' + money(util) + '</b><span>Utilidad bruta (ventas − costos) · ' + (ventas ? Math.round(util / ventas * 100) : 0) + '%</span></div>' +
+    '<div class="kpi"><b class="num">' + money(gastosP) + '</b><span>Gastos del periodo</span></div>' +
+    '<div class="kpi"><b class="num">' + money(util - gastosP) + '</b><span>Utilidad neta (− gastos)</span></div>' +
     '<div class="kpi"><b class="num">' + maqN + '</b><span>Máquinas atendidas</span></div>' +
     '<div class="kpi"><b class="num">' + nCli + '</b><span>Clientes · ' + recurrentes + ' recurrentes</span></div></div>';
   /* serie de ventas */
@@ -2643,8 +2649,8 @@ const nowHM = () => { const d = new Date(); return pad(d.getHours(), 2) + ':' + 
 const vencidaN = n => { const f = String(n.entregaFecha || '').slice(0, 10); if (!f) return false; const t = todayISO(); return f < t || (f === t && n.entregaHora && String(n.entregaHora).slice(0, 5) < nowHM()); };
 const enTaller = () => notasList().filter(n => estOf(n) === 'proceso' && (n.maquinas || []).length).sort((a, b) => String(a.entregaFecha || '9999').localeCompare(String(b.entregaFecha || '9999')) || String(a.folio).localeCompare(String(b.folio)));
 function renderTaller() {
-  $('#tl-tabs').innerHTML = [['prod', 'Producción'], ['gar', 'Garantías'], ['caja', 'Caja']].concat(isAdmin() ? [['tab', 'Tablero'], ['ven', 'Ventas'], ['inv', 'Inventario'], ['fin', 'Finanzas']] : []).map(t => '<button type="button" data-act="tl-tab" data-v="' + t[0] + '" aria-pressed="' + (TL.tab === t[0]) + '">' + t[1] + '</button>').join('');
-  if (TL.tab === 'gar') renderGar(); else if (TL.tab === 'tab' && isAdmin()) renderTablero(); else if (TL.tab === 'ven' && isAdmin()) renderVentas(); else if (TL.tab === 'inv' && isAdmin()) renderInv(); else if (TL.tab === 'fin' && isAdmin()) renderFin(); else if (TL.tab === 'caja') renderCaja(); else renderProd();
+  $('#tl-tabs').innerHTML = [['prod', 'Producción'], ['gar', 'Garantías'], ['caja', 'Caja']].map(t => '<button type="button" data-act="tl-tab" data-v="' + t[0] + '" aria-pressed="' + (TL.tab === t[0]) + '">' + t[1] + '</button>').join('');
+  if (TL.tab === 'gar') renderGar(); else if (TL.tab === 'caja') renderCaja(); else renderProd();
 }
 function renderProd() {
   const all = enTaller(), ro = !canEdit(), et = etapas().filter(e => e.id !== 'entregado'), nv = all.filter(vencidaN).length;
@@ -2750,8 +2756,8 @@ function cajaDif() {
   const d = Math.round((num(TL.contado) - efe) * 100) / 100;
   el.className = 'hint ' + (d === 0 ? 'ok' : 'err'); el.textContent = d === 0 ? 'La caja cuadra.' : (d > 0 ? 'Sobran ' : 'Faltan ') + money(Math.abs(d)) + ' contra lo esperado.';
 }
-$('#v-taller').addEventListener('input', e => { const t = e.target; if (t.dataset.ivc) INV.conteo[t.dataset.ivc] = t.value; else if (t.dataset.iv === 'q') { INV.q = t.value; const pos = t.selectionStart; renderInv(); const n = $('#iv-q'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } });
-$('#v-taller').addEventListener('change', e => { const t = e.target; if (t.dataset.fin === 'mes') { FIN.mes = t.value; renderFin(); } });
+$('#fz-body').addEventListener('input', e => { const t = e.target; if (t.dataset.ivc) INV.conteo[t.dataset.ivc] = t.value; else if (t.dataset.iv === 'q') { INV.q = t.value; const pos = t.selectionStart; renderInv(); const n = $('#iv-q'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } });
+$('#fz-body').addEventListener('change', e => { const t = e.target; if (t.dataset.fin === 'mes') { FIN.mes = t.value; renderGastos(); } });
 $('#v-taller').addEventListener('input', e => { const t = e.target; if (t.dataset.tl === 'contado') { TL.contado = t.value; cajaDif(); } else if (t.dataset.tl === 'fecha') { TL.fecha = t.value; renderCaja(); } });
 $('#v-taller').addEventListener('change', e => { const t = e.target; if (t.dataset.tl === 'etapa') cambiarEtapa(t.dataset.id, t.value); });
 
@@ -2787,7 +2793,7 @@ function renderVentas() {
     ((v.pagos || []).length ? '<details style="margin-top:6px"><summary class="sub">Pagos (' + v.pagos.length + ')</summary>' + v.pagos.slice().reverse().map(p => '<div class="row between sub"><span>' + esc(fmtDate(p.fecha)) + ' · ' + esc(metodoLabel(p.metodo)) + '</span><b class="num">' + esc(money(p.monto)) + '</b></div>').join('') + '</details>' : '') + '</article>';
   const lista = ver === 'activas' ? calc : fin.map(v => ({ v, c: vmCalc(v) }));
   h += lista.length ? lista.map(x => card(x.v, x.c)).join('') : '<div class="card"><span class="sub">' + (ver === 'activas' ? 'No hay ventas en abonos activas.' : 'No hay ventas cerradas.') + '</span></div>';
-  $('#tl-body').innerHTML = h;
+  $('#fz-body').innerHTML = h;
 }
 function openVenta() {
   openDlg('venta', dlgShell('Nueva venta en abonos', '<div class="field"><label for="vm-c">Cliente</label><input id="vm-c" data-g="cliente" maxlength="80" autocomplete="off"></div><div class="field"><label for="vm-t">Teléfono (para recordatorios)</label><input id="vm-t" inputmode="tel" data-g="tel" maxlength="30"></div><div class="field"><label for="vm-m">Máquina</label><input id="vm-m" data-g="maquina" maxlength="120" placeholder="Ej. Singer Facilita Ultra, serie…"></div>' +
@@ -2876,7 +2882,7 @@ function renderInv() {
         '<div class="sub" style="margin-top:6px">' + (o.lineas || []).map(l => esc(l.cant + ' × ' + l.desc)).join(' · ') + '</div>' +
         (o.estado === 'pedida' ? '<div class="row" style="gap:8px;margin-top:8px"><button class="btn sm primary" data-act="oc-recibir" data-id="' + o.id + '">Recibir mercancía</button><button class="btn sm" data-act="oc-cancelar" data-id="' + o.id + '">Cancelar</button></div>' : '') + '</div>'; }).join('') : '<div class="card"><span class="sub">No hay órdenes de compra.</span></div>';
   }
-  $('#tl-body').innerHTML = h;
+  $('#fz-body').innerHTML = h;
 }
 async function invMov(o) { return put('inventario_mov', o.id || uid('v'), Object.assign({ fecha: todayISO(), creadoEn: Date.now() }, o)); }
 async function guardarConteo() {
@@ -2983,61 +2989,33 @@ function renderGar() {
     (L.pen.length ? '<p class="sub">' + L.pen.length + (L.pen.length === 1 ? ' nota con garantía espera' : ' notas con garantía esperan') + ' su entrega para activarse.</p>' : '') +
     (lista.length ? lista.map(card).join('') : '<div class="card"><span class="sub">' + (ver === 'vencidas' ? 'No hay garantías vencidas.' : 'No hay garantías vigentes. Elige un plazo de garantía en la nota y se activa al entregarla.') + '</span></div>');
 }
-/* ============ Tablero de indicadores (E5.4, solo administrador) ============ */
-function renderTablero() {
-  const hoy = todayISO(), meses = []; for (let i = 5; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); meses.push(isoOf(d).slice(0, 7)); }
-  const ven = {}, cob = {}, cnt = {}; meses.forEach(m => { ven[m] = 0; cob[m] = 0; cnt[m] = 0; });
-  let porCobrar = 0, nSaldo = 0; const serv = {}, clientes = {};
-  notasList().forEach(n => {
-    const m = mesDe(n.fecha); if (m in ven) { ven[m] += +n.total || 0; cnt[m]++; }
-    (n.pagos || []).forEach(p => { const pm = mesDe(p.fecha); if (pm in cob) cob[pm] += +p.monto || 0; });
-    const r = restoDe(n.total, n.pagos); if (r > 0) { porCobrar += r; nSaldo++; }
-    if (m in ven) { const its = []; (n.maquinas || []).forEach(x => (x.items || []).forEach(i => its.push(i))); (n.sueltos || []).forEach(i => its.push(i)); its.forEach(i => { if (i.tipo === 'S') serv[i.desc] = (serv[i.desc] || 0) + (+i.cant || 0); }); }
-    const k = cname(n); if (m in ven) clientes[k] = (clientes[k] || 0) + (+n.total || 0);
-  });
-  const vm = Object.keys(S.ventas_maquinas).map(id => S.ventas_maquinas[id]).filter(v => v.estado === 'activa').map(v => vmCalc(v)), vmSaldo = vm.reduce((a, c) => a + Math.max(0, c.saldo), 0), vmAtr = vm.filter(c => c.atraso > 0.5).length;
-  const gl = garLista(), por7 = gl.vig.filter(x => x.dias <= 7).length;
-  let bajos = 0; invCat().forEach(c => { const k = kardex(c.codigo); if (k && invMin(c.codigo) > 0 && k.qty <= invMin(c.codigo)) bajos++; });
-  const mesA = meses[5], f = finCalc(mesA), ant = ven[meses[4]] || 0, dif = ant > 0 ? Math.round((ven[mesA] - ant) / ant * 100) : null;
-  const mx = Math.max(1, ...meses.map(m => Math.max(ven[m], cob[m]))), W = 300, H = 120, bw = 16, gx = (W - 6 * (bw * 2 + 6)) / 7;
-  const MN = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  const bars = meses.map((m, i) => { const x = gx + i * (bw * 2 + 6 + gx), h1 = Math.round(ven[m] / mx * (H - 4)), h2 = Math.round(cob[m] / mx * (H - 4));
-    return '<rect x="' + x + '" y="' + (H - h1) + '" width="' + bw + '" height="' + h1 + '" rx="2" fill="var(--gold)"><title>Ventas ' + esc(money(ven[m])) + '</title></rect><rect x="' + (x + bw + 2) + '" y="' + (H - h2) + '" width="' + bw + '" height="' + h2 + '" rx="2" fill="var(--brand)"><title>Cobrado ' + esc(money(cob[m])) + '</title></rect><text x="' + (x + bw) + '" y="' + (H + 14) + '" text-anchor="middle" font-size="10" fill="var(--muted)">' + MN[+m.slice(5) - 1] + '</text>'; }).join('');
-  const top = (o, n) => Object.keys(o).sort((a, b) => o[b] - o[a]).slice(0, n);
-  $('#tl-body').innerHTML = '<div class="card"><span class="lbl">Este mes</span><div class="kpis"><div class="kpi"><b class="num">' + esc(money(ven[mesA])) + '</b><span>Ventas' + (dif == null ? '' : ' · ' + (dif >= 0 ? '+' : '') + dif + '% vs mes anterior') + '</span></div><div class="kpi"><b class="num">' + esc(money(cob[mesA])) + '</b><span>Cobrado</span></div><div class="kpi"><b class="num">' + esc(money(f.util)) + '</b><span>Utilidad</span></div><div class="kpi"><b class="num">' + cnt[mesA] + '</b><span>Notas · ticket ' + esc(money(cnt[mesA] ? ven[mesA] / cnt[mesA] : 0)) + '</span></div></div></div>' +
-    '<div class="card"><span class="lbl">Últimos 6 meses</span><svg viewBox="0 0 ' + W + ' ' + (H + 20) + '" width="100%" role="img" aria-label="Ventas y cobrado por mes">' + bars + '</svg><div class="sub"><span style="color:var(--gold)">■</span> Ventas · <span style="color:var(--brand)">■</span> Cobrado</div></div>' +
-    '<div class="card"><span class="lbl">Saldos y atención</span><div class="row between"><span>Por cobrar en notas (' + nSaldo + ')</span><b class="num">' + esc(money(porCobrar)) + '</b></div><div class="row between"><span>Por cobrar en máquinas en abonos (' + vm.length + ')</span><b class="num">' + esc(money(vmSaldo)) + '</b></div><div class="row between"><span>Abonos de máquinas atrasados</span><b class="num">' + vmAtr + '</b></div><div class="row between"><span>Garantías que vencen en 7 días</span><b class="num">' + por7 + '</b></div><div class="row between"><span>Artículos bajo el mínimo</span><b class="num">' + bajos + '</b></div></div>' +
-    '<div class="card"><span class="lbl">Lo que más se hace (6 meses)</span>' + (top(serv, 5).map(k => '<div class="row between"><span>' + esc(k) + '</span><b class="num">' + serv[k] + '</b></div>').join('') || '<span class="sub">Sin datos todavía.</span>') + '</div>' +
-    '<div class="card"><span class="lbl">Mejores clientes (6 meses)</span>' + (top(clientes, 5).map(k => '<div class="row between"><span>' + esc(k) + '</span><b class="num">' + esc(money(clientes[k])) + '</b></div>').join('') || '<span class="sub">Sin datos todavía.</span>') + '</div>';
-}
 /* ============ Finanzas: gastos y utilidad del mes (E5.1, solo administrador) ============ */
 const GASTO_CAT = ['Renta', 'Luz y agua', 'Teléfono e internet', 'Refacciones y compras', 'Herramienta', 'Transporte', 'Publicidad', 'Sueldos', 'Otro'];
 const FIN = { mes: '', form: false };
 const mesDe = d => String(d || '').slice(0, 7);
-function finCalc(mes) {
-  const T = { S: 'Servicios', A: 'Accesorios', R: 'Refacciones', C: 'Costos adicionales', O: 'Otros' }, ven = {}, cos = {}; let ventas = 0, costos = 0, cobrado = 0, nn = 0;
-  notasList().forEach(n => {
-    (n.pagos || []).forEach(p => { if (mesDe(p.fecha) === mes) cobrado += +p.monto || 0; });
-    if (mesDe(n.fecha) !== mes) return; nn++;
-    const its = []; (n.maquinas || []).forEach(m => (m.items || []).forEach(i => its.push(i))); (n.sueltos || []).forEach(i => its.push(i));
-    its.forEach(i => { const t = T[i.tipo] || 'Otros', v = (+i.cant || 0) * (+i.precio || 0), c = (+i.cant || 0) * (+i.costo || 0); ven[t] = (ven[t] || 0) + v; cos[t] = (cos[t] || 0) + c; ventas += v; costos += c; });
-  });
-  const gas = {}; let gastos = 0, ng = 0;
-  Object.keys(S.gastos).forEach(id => { const g = S.gastos[id]; if (g.anulado || mesDe(g.fecha) !== mes) return; gas[g.categoria || 'Otro'] = (gas[g.categoria || 'Otro'] || 0) + (+g.monto || 0); gastos += +g.monto || 0; ng++; });
-  return { ven, cos, gas, ventas, costos, cobrado, gastos, nn, ng, util: Math.round((ventas - costos - gastos) * 100) / 100 };
-}
-function renderFin() {
+function renderGastos() {
   if (!FIN.mes) FIN.mes = todayISO().slice(0, 7);
-  const r = finCalc(FIN.mes), rowsOf = (o, neg) => Object.keys(o).sort().map(k => '<div class="row between"><span>' + esc(k) + '</span><b class="num">' + (neg ? '− ' : '') + esc(money(o[k])) + '</b></div>').join('') || '<span class="sub">Sin movimientos.</span>';
   const gl = Object.keys(S.gastos).map(id => Object.assign({ id }, S.gastos[id])).filter(g => mesDe(g.fecha) === FIN.mes).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
-  $('#tl-body').innerHTML = '<div class="card"><div class="field"><label for="fn-m">Mes</label><input id="fn-m" type="month" data-fin="mes" value="' + esc(FIN.mes) + '"></div>' +
-    '<div class="kpis"><div class="kpi"><b class="num">' + money(r.util) + '</b><span>Utilidad del mes</span></div><div class="kpi"><b class="num">' + money(r.cobrado) + '</b><span>Cobrado en el mes</span></div></div>' +
-    '<p class="sub">Utilidad = ventas de las notas del mes (' + r.nn + ') − costo de lo vendido − gastos. Lo cobrado se muestra aparte porque incluye abonos de notas de otros meses.</p></div>' +
-    '<div class="card"><span class="lbl">Ventas por tipo</span>' + rowsOf(r.ven) + '<div class="row between"><b>Total ventas</b><b class="num">' + money(r.ventas) + '</b></div></div>' +
-    '<div class="card"><span class="lbl">Costo de lo vendido</span>' + rowsOf(r.cos, true) + '<div class="row between"><b>Total costos</b><b class="num">− ' + money(r.costos) + '</b></div></div>' +
-    '<div class="card"><span class="lbl">Gastos del mes</span>' + rowsOf(r.gas, true) + '<div class="row between"><b>Total gastos</b><b class="num">− ' + money(r.gastos) + '</b></div>' +
-    '<button class="btn primary" data-act="fin-add" style="margin-top:8px">' + icon('plus') + 'Agregar gasto</button></div>' +
-    '<div class="card"><span class="lbl">Detalle de gastos (' + gl.length + ')</span>' + (gl.length ? gl.map(g => '<div class="row between" style="' + (g.anulado ? 'opacity:.5;text-decoration:line-through' : '') + '"><div><b>' + esc(g.concepto) + '</b><div class="sub">' + esc(fmtDate(g.fecha)) + ' · ' + esc(g.categoria) + ' · ' + esc(metodoLabel(g.metodo)) + '</div></div><div class="row" style="gap:8px"><b class="num">' + esc(money(g.monto)) + '</b>' + (g.anulado ? '' : '<button class="btn sm" data-act="fin-anular" data-id="' + g.id + '">Anular</button>') + '</div></div>').join('') : '<span class="sub">No hay gastos en este mes.</span>') + '</div>';
+  const cat = {}; let tot = 0; gl.forEach(g => { if (g.anulado) return; cat[g.categoria || 'Otro'] = (cat[g.categoria || 'Otro'] || 0) + (+g.monto || 0); tot += +g.monto || 0; });
+  $('#fz-body').innerHTML = '<div class="card"><div class="field"><label for="fn-m">Mes</label><input id="fn-m" type="month" data-fin="mes" value="' + esc(FIN.mes) + '"></div>' +
+    '<div class="kpis"><div class="kpi"><b class="num">' + esc(money(tot)) + '</b><span>Gastos del mes</span></div></div>' +
+    Object.keys(cat).sort((a, b) => cat[b] - cat[a]).map(k => '<div class="row between"><span>' + esc(k) + '</span><b class="num">' + esc(money(cat[k])) + '</b></div>').join('') +
+    '<button class="btn primary" data-act="fin-add" style="margin-top:8px">' + icon('plus') + 'Agregar gasto</button><p class="sub">Los gastos se restan de la utilidad en el Resumen.</p></div>' +
+    '<div class="card"><span class="lbl">Detalle (' + gl.length + ')</span>' + (gl.length ? gl.map(g => '<div class="row between" style="' + (g.anulado ? 'opacity:.5;text-decoration:line-through' : '') + '"><div><b>' + esc(g.concepto) + '</b><div class="sub">' + esc(fmtDate(g.fecha)) + ' · ' + esc(g.categoria) + ' · ' + esc(metodoLabel(g.metodo)) + '</div></div><div class="row" style="gap:8px"><b class="num">' + esc(money(g.monto)) + '</b>' + (g.anulado ? '' : '<button class="btn sm" data-act="fin-anular" data-id="' + g.id + '">Anular</button>') + '</div></div>').join('') : '<span class="sub">No hay gastos en este mes.</span>') + '</div>';
+}
+/* Finanzas: un solo módulo con Resumen (estadísticas), Gastos, Máquinas a abonos e Inventario */
+const FZ = { tab: 'resumen' };
+function renderFinanzas() {
+  if (!isAdmin()) return;
+  $('#fz-tabs').innerHTML = [['resumen', 'Resumen'], ['gastos', 'Gastos'], ['maquinas', 'Máquinas a abonos'], ['inv', 'Inventario']].map(t => '<button type="button" data-act="fz-tab" data-v="' + t[0] + '" aria-pressed="' + (FZ.tab === t[0]) + '">' + t[1] + '</button>').join('');
+  const res = FZ.tab === 'resumen'; $('#s-chips').hidden = !res; $('#s-body').hidden = !res; $('#fz-body').hidden = res; $('#btn-export').hidden = !res;
+  if (res) renderStats(); else if (FZ.tab === 'gastos') renderGastos(); else if (FZ.tab === 'maquinas') renderVentas(); else renderInv();
+}
+function atencionHTML() {
+  const vm = Object.keys(S.ventas_maquinas).map(id => S.ventas_maquinas[id]).filter(v => v.estado === 'activa').map(v => vmCalc(v)), vmSaldo = vm.reduce((a, c) => a + Math.max(0, c.saldo), 0), vmAtr = vm.filter(c => c.atraso > 0.5).length;
+  const por7 = garLista().vig.filter(x => x.dias <= 7).length; let bajos = 0; invCat().forEach(c => { const k = kardex(c.codigo); if (k && invMin(c.codigo) > 0 && k.qty <= invMin(c.codigo)) bajos++; });
+  const f = (n, t, tab) => '<button type="button" class="stag ' + (n ? 'p-pendiente' : 'entregado') + '" data-act="fz-tab" data-v="' + tab + '">' + t + ' <b class="num">' + n + '</b></button>';
+  return '<div class="now">' + f(vmAtr, 'Abonos de máquinas atrasados', 'maquinas') + (vmSaldo > 0 ? '<span class="stag proceso">Por cobrar en máquinas <b class="num">' + esc(money(vmSaldo)) + '</b></span>' : '') + f(por7, 'Garantías por vencer (7 d)', 'resumen') + f(bajos, 'Bajo el mínimo', 'inv') + '</div>';
 }
 function openGasto() {
   openDlg('gasto', dlgShell('Agregar gasto', '<div class="field"><label for="gs-c">Concepto</label><input id="gs-c" data-g="concepto" maxlength="120" autocomplete="off" placeholder="Ej. recibo de luz"></div>' +
@@ -3052,7 +3030,7 @@ async function guardarGasto() {
   if (!(m > 0)) { toast('Escribe un monto mayor a 0.', true); return; }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(G.fecha)) { toast('Elige la fecha.', true); return; }
   closeDlg(); const ok = await put('gastos', uid('g'), { fecha: G.fecha, concepto: c, categoria: G.categoria, monto: m, metodo: G.metodo, anulado: false, creadoEn: Date.now() });
-  toast(ok === false ? 'No se pudo guardar.' : 'Gasto guardado.', ok === false); if (ok !== false) { FIN.mes = G.fecha.slice(0, 7); renderTaller(); }
+  toast(ok === false ? 'No se pudo guardar.' : 'Gasto guardado.', ok === false); if (ok !== false) { FIN.mes = G.fecha.slice(0, 7); renderFinanzas(); }
 }
 /* ============ Exportar la nota: PDF y Excel (sin costos) ============ */
 async function notaPdfBlob(n) {
@@ -3106,6 +3084,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.closest('#dlg') || b.closest('#ed')) return;
   const a = b.dataset.act, id = b.dataset.id;
   if (a === 'ntab') setNTab(b.dataset.v);
+  else if (a === 'fz-tab') { FZ.tab = b.dataset.v; renderFinanzas(); }
   else if (a === 'tl-tab') { TL.tab = b.dataset.v; renderTaller(); }
   else if (a === 'tl-sel') { TL.sel = b.dataset.v; renderProd(); }
   else if (a === 'tl-next') { const n = S.notas[id]; if (n) { const ids = etapas().map(x => x.id), i = ids.indexOf(etapaDe(n)); if (ids[i + 1]) cambiarEtapa(id, ids[i + 1]); } }
@@ -3124,7 +3103,7 @@ document.addEventListener('click', e => {
   else if (a === 'oc-new') openOC();
   else if (a === 'oc-recibir') confirmBox('¿Recibir la mercancía de esta orden? Se suma a existencias con su costo.', 'Sí, recibida', () => recibirOC(id), 'primary');
   else if (a === 'oc-cancelar') confirmBox('¿Cancelar la orden?', 'Cancelar orden', async () => { const o = S.ordenes_compra[id]; if (o) { await put('ordenes_compra', id, Object.assign({}, o, { estado: 'cancelada' })); renderInv(); } });
-  else if (a === 'fin-anular') { const g = S.gastos[id]; if (g) confirmBox('¿Anular el gasto «' + g.concepto + '»? No se borra: queda tachado y deja de contar.', 'Anular', async () => { await put('gastos', id, Object.assign({}, g, { anulado: true })); renderFin(); }); }
+  else if (a === 'fin-anular') { const g = S.gastos[id]; if (g) confirmBox('¿Anular el gasto «' + g.concepto + '»? No se borra: queda tachado y deja de contar.', 'Anular', async () => { await put('gastos', id, Object.assign({}, g, { anulado: true })); renderGastos(); }); }
   else if (a === 'tl-extra') openExtra(id);
   else if (a === 'ficha') openFicha(id);
   else if (a === 'c-tag') { CF2.tag = b.dataset.v; renderClientes(); }
