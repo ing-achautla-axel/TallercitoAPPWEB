@@ -34,3 +34,9 @@ Es la misma base que usa la APK, así que lo que se cambie aquí sirve para las 
 - **Por contactar esta semana** (arriba de la lista de clientes): seguimiento de 7 a 21 días después de entregar una nota, y aviso de mantenimiento cuando una máquina lleva de 8 a 14 meses sin servicio. El botón WhatsApp abre el chat con el mensaje ya escrito y anota el contacto; «Ya lo contacté» lo anota sin enviar. Los plazos están en `CRM` dentro de `index.html`.
 - **Etiquetas**: Empresa, Mayorista, Costurera, Frecuente y «Prospecto». Se asignan al editar el cliente y se filtran con los botones de la lista.
 - **Pendiente:** logos de empresas y marcas (falta decidir a quién aplican).
+
+
+## Seguimiento por QR y garantía (E3.2)
+- `seguimiento.html` es la página pública a la que lleva el QR. Lee `seguimiento_qr(token)` (función de base de datos, sin sesión) y muestra estado, nota y garantía. No guarda datos del visitante.
+- El token (32 caracteres al azar) se crea en el dispositivo al generar la primera etiqueta y viaja con la nota. Solo un administrador puede desactivarlo o reactivarlo.
+- No expone costos, teléfono ni apellidos. SQL: `sql/11_qr_seguimiento_y_garantia.sql` (incluye cómo revertir).

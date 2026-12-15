@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src https://xizbovcpjhfopaoratec.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>Seguimiento · El Tallercito</title>
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="fonts.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1efe9;color:#1d1d1b;font:16px/1.4 Barlow,Arial,sans-serif}
+header{background:#2b2b2b;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;border-bottom:3px solid #d12f27}
+header b{font:700 22px 'Barlow Condensed',Arial Narrow,sans-serif;letter-spacing:.02em}
+main{max-width:520px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.badge{border-radius:14px;padding:18px 16px;color:#fff}.badge small{display:block;opacity:.9;font-weight:600}.badge strong{font:700 30px 'Barlow Condensed',Arial Narrow,sans-serif;display:block;line-height:1.1}
+.b-proceso{background:#c77d0a}.b-lista{background:#1f7a3d}.b-entregada{background:#34506b}.b-garantia_vigente{background:#1f7a3d}.b-garantia_vencida{background:#8a2a2a}
+.steps{display:flex;gap:6px;margin-top:12px}.steps i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.35)}.steps i.on{background:#fff}
+.folio{font:700 36px 'Barlow Condensed',Arial Narrow,sans-serif}.sub{color:#5b5b57;font-size:14px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid #eee}.row:first-of-type{border-top:0}
+.maq{font-weight:700;margin-top:10px}.num{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.tot{font-size:18px;font-weight:700}.err{text-align:center;padding:40px 16px}
+footer{text-align:center;color:#6b6b66;font-size:13px;padding:0 16px 24px}
+</style>
+</head>
+<body>
+<header><b>EL TALLERCITO</b><span class="sub" style="color:#ddd">Seguimiento de tu máquina</span></header>
+<main id="m"><div class="card err">Cargando…</div></main>
+<footer>Comalcalco, Tabasco · Atendemos de lunes a viernes de 8:00 a.m. a 6:00 p.m.<br>Esta página no guarda datos de quien la visita.</footer>
+<script src="config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = window.TALLERCITO_CONFIG, m = document.getElementById('m');
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  function money(v) { return '$' + (+v || 0).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+  function fecha(s) { if (!s) return ''; var p = String(s).slice(0, 10).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }); }
+  function diasEntre(a, b) { var x = String(a).split('-').map(Number), y = String(b).split('-').map(Number); return Math.round((Date.UTC(y[0], y[1] - 1, y[2]) - Date.UTC(x[0], x[1] - 1, x[2])) / 86400000); }
+  function fail(msg) { m.textContent = ''; var c = el('div', 'card err'); c.appendChild(el('strong', '', msg)); c.appendChild(el('p', 'sub', 'Si crees que es un error, llama al taller con tu número de nota.')); m.appendChild(c); }
+  var t = new URLSearchParams(location.search).get('t') || '';
+  if (!/^[A-Za-z0-9_-]{24,64}$/.test(t)) { fail('Este enlace no es válido.'); return; }
+  fetch(C.url + '/rest/v1/rpc/seguimiento_qr', { method: 'POST', headers: { apikey: C.anonKey, Authorization: 'Bearer ' + C.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_token: t }), cache: 'no-store', referrerPolicy: 'no-referrer' })
+    .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+    .then(function (d) { if (!d || !d.ok) { fail('Este enlace ya no está disponible.'); return; } pintar(d); })
+    .catch(function () { fail('No pudimos cargar el estado. Revisa tu conexión e intenta de nuevo.'); });
+  function pintar(d) {
+    m.textContent = '';
+    var et = Array.isArray(d.etapas) && d.etapas.length >= 2 ? d.etapas : [{ id: 'proceso', nombre: 'En proceso' }, { id: 'lista', nombre: 'Lista para entrega' }, { id: 'entregado', nombre: 'Entregada' }];
+    var cur = d.estado === 'proceso' || d.estado === 'lista' ? Math.max(0, et.findIndex(function (e) { return e.id === (d.etapa || 'proceso'); })) : et.length - 1;
+    var titulo, sub = '';
+    if (d.estado === 'garantia_vigente') { var q = diasEntre(d.hoy, d.garantia_vence); titulo = 'Garantía vigente'; sub = 'Vence el ' + fecha(d.garantia_vence) + (q >= 0 ? ' · te quedan ' + q + ' día' + (q === 1 ? '' : 's') : ''); }
+    else if (d.estado === 'garantia_vencida') { titulo = 'Garantía vencida'; sub = 'Terminó el ' + fecha(d.garantia_vence); }
+    else if (d.estado === 'entregada') { titulo = 'Entregada'; sub = d.entregado_en ? 'El ' + fecha(d.entregado_en) : ''; }
+    else if (d.estado === 'lista') { titulo = et[cur] ? et[cur].nombre : 'Lista para entrega'; sub = 'Ya puedes pasar por ella.'; }
+    else { titulo = et[0].nombre; sub = d.entrega_fecha ? 'Entrega estimada: ' + fecha(d.entrega_fecha) : ''; }
+    var b = el('div', 'badge b-' + d.estado); b.appendChild(el('small', '', 'Estado de tu máquina')); b.appendChild(el('strong', '', titulo)); if (sub) b.appendChild(el('small', '', sub));
+    var st = el('div', 'steps'); et.forEach(function (e, i) { st.appendChild(el('i', i <= cur ? 'on' : '')); }); b.appendChild(st); m.appendChild(b);
+    var c = el('div', 'card'); c.appendChild(el('div', 'folio', 'N.º ' + d.folio));
+    c.appendChild(el('div', 'sub', fecha(d.fecha) + (d.cliente ? ' · ' + d.cliente : '')));
+    (d.maquinas || []).forEach(function (mq) {
+      c.appendChild(el('div', 'maq', ((mq.marca || '') + ' ' + (mq.modelo || '')).trim() || 'Máquina'));
+      (mq.items || []).forEach(function (i) { var r = el('div', 'row'); r.appendChild(el('span', '', (i.cant > 1 ? i.cant + '× ' : '') + (i.desc || ''))); r.appendChild(el('span', 'num', money((+i.cant || 0) * (+i.precio || 0)))); c.appendChild(r); });
+    });
+    if ((d.sueltos || []).length) { c.appendChild(el('div', 'maq', 'Productos')); d.sueltos.forEach(function (i) { var r = el('div', 'row'); r.appendChild(el('span', '', (i.cant > 1 ? i.cant + '× ' : '') + (i.desc || ''))); r.appendChild(el('span', 'num', money((+i.cant || 0) * (+i.precio || 0)))); c.appendChild(r); }); }
+    var tr = el('div', 'row tot'); tr.appendChild(el('span', '', 'Total')); tr.appendChild(el('span', 'num', money(d.total))); c.appendChild(tr);
+    var pr = el('div', 'row'); pr.appendChild(el('span', '', 'Abonos')); pr.appendChild(el('span', 'num', money(d.pagado))); c.appendChild(pr);
+    var rr = el('div', 'row tot'); rr.appendChild(el('span', '', d.resta > 0 ? 'Resta por pagar' : 'Pagada')); rr.appendChild(el('span', 'num', d.resta > 0 ? money(d.resta) : '✓')); c.appendChild(rr);
+    if (d.obs) c.appendChild(el('p', 'sub', 'Observaciones: ' + d.obs));
+    if (d.garantia_dias > 0) c.appendChild(el('p', 'sub', 'Garantía: ' + d.garantia_dias + ' días a partir de la entrega.'));
+    m.appendChild(c);
+  }
+})();
+</script>
+</body>
+</html>

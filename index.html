@@ -747,6 +747,14 @@ function entregaCardHTML() {
     '<div class="field"><label for="f-eh">Hora</label><input id="f-eh" type="time" data-f="entregaHora" value="' + esc(D.entregaHora) + '"></div></div>' +
     '<div class="chips"><button class="chip" data-act="ent-q" data-d="1">Mañana</button><button class="chip" data-act="ent-q" data-d="3">En 3 días</button><button class="chip" data-act="ent-q" data-d="7">En 1 semana</button><button class="chip" data-act="ent-q" data-d="0">Hoy</button></div></section>';
 }
+const GAR_OPC = [[0, 'Sin garantía'], [40, '40 días'], [60, '2 meses'], [90, '3 meses']];
+const garPers = d => !GAR_OPC.some(o => o[0] === (+d || 0));
+function garantiaCardHTML() {
+  const d = +D.garantiaDias || 0, pers = garPers(d);
+  return '<section class="card head-card" aria-label="Garantía"><h2 class="h-sec">Garantía</h2><div class="grid2"><div class="field"><label for="f-gs">Plazo desde la entrega</label><select id="f-gs" data-f="garSel">' +
+    GAR_OPC.map(o => '<option value="' + o[0] + '"' + (!pers && o[0] === d ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '<option value="x"' + (pers ? ' selected' : '') + '>Personalizado</option></select></div>' +
+    (pers ? '<div class="field"><label for="f-gd">Días</label><input id="f-gd" inputmode="numeric" data-f="garantiaDias" value="' + esc(d || '') + '" placeholder="Ej. 15"></div>' : '') + '</div></section>';
+}
 function pagosCardHTML() { return '<section class="card pagos" aria-label="Pagos"><h2 class="h-sec" style="margin-bottom:12px">Pagos</h2>' + payBlockHTML(D.pagos, draftTotal(D)) + '</section>'; }
 
 
@@ -815,8 +823,8 @@ const SB_T = {
     from: r => { const o = { codigo: r.codigo, tipo: r.tipo, desc: r.descripcion, precio: +r.precio || 0, costo: +r.costo || 0, actualizadoEn: iso0(r.actualizado_en) }; if (r.foto) o.foto = r.foto; return o; },
     to: (id, d) => ({ codigo: id, tipo: d.tipo, descripcion: d.desc, precio: num(d.precio), costo: num(d.costo), foto: d.foto || null, actualizado_en: new Date().toISOString() }) },
   notas: { t: 'notas', key: 'id', sig: 'actualizado_en',
-    from: r => ({ folio: r.folio, fecha: r.fecha, clienteId: r.cliente_id, clienteNombre: r.cliente_nombre, telefono: r.telefono || '', atendio: r.atendio || '', maquinas: r.maquinas || [], sueltos: r.sueltos || [], obs: r.obs || '', total: +r.total || 0, estado: r.estado, etapa: r.etapa || '', etapaHist: Array.isArray(r.etapa_hist) ? r.etapa_hist : [], entregaFecha: r.entrega_fecha || '', entregaHora: String(r.entrega_hora || '').slice(0, 5), entregadoEn: r.entregado_en || '', pagos: r.pagos || [], creadoEn: iso0(r.creado_en), actualizadoEn: iso0(r.actualizado_en) }),
-    to: (id, d) => ({ id, folio: d.folio, fecha: d.fecha, cliente_id: d.clienteId || null, cliente_nombre: d.clienteNombre, telefono: d.telefono || '', atendio: d.atendio || '', maquinas: d.maquinas || [], sueltos: d.sueltos || [], obs: d.obs || '', total: num(d.total), estado: d.estado === 'entregado' ? 'entregado' : 'proceso', etapa: d.etapa || null, etapa_hist: d.etapaHist || [], entrega_fecha: d.entregaFecha || null, entrega_hora: d.entregaHora || null, entregado_en: d.entregadoEn || null, pagos: d.pagos || [], actualizado_en: new Date().toISOString() }) },
+    from: r => ({ folio: r.folio, fecha: r.fecha, clienteId: r.cliente_id, clienteNombre: r.cliente_nombre, telefono: r.telefono || '', atendio: r.atendio || '', maquinas: r.maquinas || [], sueltos: r.sueltos || [], obs: r.obs || '', total: +r.total || 0, estado: r.estado, etapa: r.etapa || '', etapaHist: Array.isArray(r.etapa_hist) ? r.etapa_hist : [], entregaFecha: r.entrega_fecha || '', entregaHora: String(r.entrega_hora || '').slice(0, 5), entregadoEn: r.entregado_en || '', qrToken: r.qr_token || '', qrRevocado: !!r.qr_revocado, garantiaDias: +r.garantia_dias || 0, pagos: r.pagos || [], creadoEn: iso0(r.creado_en), actualizadoEn: iso0(r.actualizado_en) }),
+    to: (id, d) => ({ id, folio: d.folio, fecha: d.fecha, cliente_id: d.clienteId || null, cliente_nombre: d.clienteNombre, telefono: d.telefono || '', atendio: d.atendio || '', maquinas: d.maquinas || [], sueltos: d.sueltos || [], obs: d.obs || '', total: num(d.total), estado: d.estado === 'entregado' ? 'entregado' : 'proceso', etapa: d.etapa || null, etapa_hist: d.etapaHist || [], entrega_fecha: d.entregaFecha || null, entrega_hora: d.entregaHora || null, entregado_en: d.entregadoEn || null, qr_token: d.qrToken || null, qr_revocado: !!d.qrRevocado, garantia_dias: Math.max(0, Math.min(1095, parseInt(d.garantiaDias, 10) || 0)), pagos: d.pagos || [], actualizado_en: new Date().toISOString() }) },
   config: { t: 'config', key: 'id', sig: '',
     from: r => ({ telefono: r.telefono || '', direccion: r.direccion || '', ajustes: (r.ajustes && typeof r.ajustes === 'object') ? r.ajustes : {}, seeded: true }),
     to: (id, d) => ({ id: 'app', telefono: d.telefono || '', direccion: d.direccion || '', ajustes: d.ajustes || {} }) }
@@ -1241,7 +1249,7 @@ function renderActive() {
 /* ============ NOTAS: borrador ============ */
 let D = null;
 const newMaq = m => ({ k: uid('m'), marca: (m && m.marca) || '', modelo: (m && m.modelo) || '', pedal: true, items: [] });
-function newDraft(base) { return Object.assign({ id: null, folio: null, fecha: todayISO(), clienteNombre: '', clienteId: null, telefono: '', maquinas: [], sueltos: [], obs: '', atendio: '', estado: 'proceso', etapa: '', etapaHist: [], entregadoEn: '', entregaFecha: '', entregaHora: '', pagos: [] }, base || {}); }
+function newDraft(base) { return Object.assign({ id: null, folio: null, fecha: todayISO(), clienteNombre: '', clienteId: null, telefono: '', maquinas: [], sueltos: [], obs: '', atendio: '', estado: 'proceso', etapa: '', etapaHist: [], entregadoEn: '', entregaFecha: '', entregaHora: '', qrToken: '', qrRevocado: false, garantiaDias: 0, pagos: [] }, base || {}); }
 function findList(mk) { if (mk === 'sueltos') return D.sueltos; const m = D.maquinas.find(x => x.k === mk); return m ? m.items : null; }
 
 function maqHTML(m, idx) {
@@ -1279,7 +1287,7 @@ function editorHTML() {
     D.maquinas.map(maqHTML).join('') +
     '<button class="btn add-maq" data-act="add-maq">' + icon('plus') + 'Agregar Máquina</button>' +
     sueltos +
-    entregaCardHTML() + pagosCardHTML() +
+    entregaCardHTML() + garantiaCardHTML() + pagosCardHTML() +
     '<div class="card"><div class="field"><label for="f-obs">Observaciones (opcional)</label><textarea id="f-obs" data-f="obs" placeholder="Falla reportada, accesorios que deja el cliente, fecha de entrega…">' + esc(D.obs) + '</textarea></div></div>' +
     '<div class="savebar"><div><span class="lbl">Total</span><strong class="num" id="tot">' + money(draftTotal(D)) + '</strong><span class="sb-sub num" id="sb-sub">' + esc(sbText(D.pagos, draftTotal(D))) + '</span></div><button class="btn primary" data-act="save-note">' + icon('image') + 'Guardar y crear imagen</button></div>';
 }
@@ -1376,6 +1384,8 @@ $('#ed').addEventListener('input', e => {
   const t = e.target, f = t.dataset.f;
   if (t.dataset.pf && D) { payInput(t, D.pagos); refreshPay($('#ed'), D.pagos, draftTotal(D)); return; }
   if (!f || !D) return;
+  if (f === 'garSel') { D.garantiaDias = t.value === 'x' ? (garPers(D.garantiaDias) ? D.garantiaDias : 30) : +t.value; renderEditor(); return; }
+  if (f === 'garantiaDias') { D.garantiaDias = Math.max(0, Math.min(1095, parseInt(t.value, 10) || 0)); return; }
   if (f === 'fecha' || f === 'telefono' || f === 'obs' || f === 'entregaFecha' || f === 'entregaHora' || f === 'atendio') { D[f] = t.value; return; }
   if (f === 'clienteNombre') {
     D.clienteNombre = t.value; showAC(t);
@@ -1498,7 +1508,7 @@ async function saveNote() {
   const nota = {
     folio, fecha: D.fecha || todayISO(), clienteId: cid, clienteNombre: cdoc.nombre, telefono: tel,
     maquinas: D.maquinas.map(m => ({ marca: m.marca.trim(), modelo: m.modelo.trim(), pedal: !!m.pedal, items: m.items.map(cleanItem) })),
-    sueltos: D.sueltos.map(cleanItem), obs: D.obs.trim(), total: draftTotal(D), atendio: D.atendio.trim(), estado: estOf(D), entregadoEn: estOf(D) === 'entregado' ? (D.entregadoEn || '') : '', entregaFecha: D.entregaFecha || '', entregaHora: D.entregaHora || '', pagos: pc.pagos, etapa: D.etapa || '', etapaHist: D.etapaHist || [],
+    sueltos: D.sueltos.map(cleanItem), obs: D.obs.trim(), total: draftTotal(D), atendio: D.atendio.trim(), estado: estOf(D), entregadoEn: estOf(D) === 'entregado' ? (D.entregadoEn || '') : '', entregaFecha: D.entregaFecha || '', entregaHora: D.entregaHora || '', pagos: pc.pagos, etapa: D.etapa || '', etapaHist: D.etapaHist || [], qrToken: D.qrToken || '', qrRevocado: !!D.qrRevocado, garantiaDias: +D.garantiaDias || 0,
     creadoEn: prev ? prev.creadoEn : Date.now(), actualizadoEn: Date.now()
   };
   const nid = D.id || uid('n');
@@ -1570,7 +1580,7 @@ async function savePagos() {
 }
 function loadDraftFrom(n) {
   D = newDraft({
-    id: n.id, folio: n.folio, fecha: n.fecha, clienteNombre: cname(n), clienteId: n.clienteId, telefono: n.telefono || '', obs: n.obs || '', atendio: n.atendio || '', estado: estOf(n), etapa: n.etapa || '', etapaHist: n.etapaHist || [], entregadoEn: n.entregadoEn || '', entregaFecha: n.entregaFecha || '', entregaHora: n.entregaHora || '', pagos: (n.pagos || []).map(p => Object.assign({ k: uid('p') }, p)),
+    id: n.id, folio: n.folio, fecha: n.fecha, clienteNombre: cname(n), clienteId: n.clienteId, telefono: n.telefono || '', obs: n.obs || '', atendio: n.atendio || '', estado: estOf(n), etapa: n.etapa || '', etapaHist: n.etapaHist || [], entregadoEn: n.entregadoEn || '', qrToken: n.qrToken || '', qrRevocado: !!n.qrRevocado, garantiaDias: n.garantiaDias || 0, entregaFecha: n.entregaFecha || '', entregaHora: n.entregaHora || '', pagos: (n.pagos || []).map(p => Object.assign({ k: uid('p') }, p)),
     maquinas: (n.maquinas || []).map(m => ({ k: uid('m'), marca: m.marca, modelo: m.modelo, pedal: m.pedal !== false, items: (m.items || []).map(i => Object.assign({ k: uid('i') }, i)) })),
     sueltos: (n.sueltos || []).map(i => Object.assign({ k: uid('i') }, i))
   });
@@ -1750,23 +1760,49 @@ async function shareImg() {
     toast('Aquí no se puede compartir. Usa «Descargar imagen».', true);
   } catch (e) { if (!(e && (e.name === 'AbortError' || /cancel/i.test(e.message || '')))) toast('No se pudo compartir la imagen.', true); }
 }
-/* ============ Etiqueta con QR de la nota (E3.2) ============ */
+/* ============ Etiquetas con QR (E3.2 / E3.4) ============
+   El QR de la nota lleva el resumen legible sin internet y, en la última línea, el enlace de seguimiento. Ese enlace es el mismo
+   durante toda la vida de la nota: la página muestra el estado actual (en proceso, lista, entregada, garantía vigente o vencida). */
 let LB = null;
-async function openLabel() {
-  if (!PV || !PV.n) return; const n = PV.n;
+const newToken = () => { const a = new Uint8Array(24); crypto.getRandomValues(a); return btoa(String.fromCharCode.apply(null, a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const garVence = n => { if (!n.entregadoEn || !(+n.garantiaDias > 0)) return ''; const d = parseISO(String(n.entregadoEn).slice(0, 10)); d.setDate(d.getDate() + (+n.garantiaDias)); return isoOf(d); };
+async function asegurarToken(n) {
+  if (n.qrToken) return n;
+  const doc = Object.assign({}, n, { qrToken: newToken(), actualizadoEn: Date.now() });
+  await put('notas', n.id, doc); return Object.assign({ id: n.id }, S.notas[n.id] || doc);
+}
+async function openLabel(kind) {
+  if (!PV || !PV.n) return;
   try {
-    const r = Etiqueta.render(n, { cname, fmtDate, money, restoDe });
-    LB = { n, blob: await new Promise(res => r.canvas.toBlob(res, 'image/png')), text: r.text, version: r.version };
-    const url = URL.createObjectURL(LB.blob);
-    const body = '<img class="pv-img" style="image-rendering:pixelated;border:1px solid var(--line);background:#fff;max-width:340px" alt="Etiqueta de la nota ' + esc(n.folio) + '" src="' + url + '">' +
-      '<p class="pv-tip">Etiqueta de 40 × 30 mm. El QR guarda el resumen de la nota y se lee aunque no haya internet.</p>' +
+    const n = await asegurarToken(Object.assign({}, PV.n, S.notas[PV.n.id] || {})); PV.n = n; kind = kind || 'nota';
+    const U = { cname, fmtDate, money, restoDe, garVence: garVence(n) };
+    const r = kind === 'entrega' ? Etiqueta.renderEntrega(n, U) : Etiqueta.render(n, U);
+    LB = { n, kind, blob: await new Promise(res => r.canvas.toBlob(res, 'image/png')), text: r.text, version: r.version };
+    const url = URL.createObjectURL(LB.blob), rev = n.qrRevocado;
+    const body = '<div class="chips" role="group" aria-label="Tipo de etiqueta"><button class="chip' + (kind === 'nota' ? ' on' : '') + '" data-act="label-k" data-v="nota">Nota</button><button class="chip' + (kind === 'entrega' ? ' on' : '') + '" data-act="label-k" data-v="entrega">Entrega y garantía</button></div>' +
+      '<img class="pv-img" style="image-rendering:pixelated;border:1px solid var(--line);background:#fff;max-width:340px" alt="Etiqueta de la nota ' + esc(n.folio) + '" src="' + url + '">' +
+      '<p class="pv-tip">Etiqueta de 40 × 30 mm. ' + (kind === 'nota' ? 'El QR guarda el resumen de la nota (se lee sin internet) y el enlace de seguimiento.' : 'El QR abre el seguimiento: estado de la máquina y garantía.') + '</p>' +
+      (rev ? '<p class="hint err">El enlace de seguimiento de esta nota está desactivado.</p>' : '') +
       '<details><summary>Texto del QR</summary><pre style="white-space:pre-wrap;font-size:12px">' + esc(r.text) + '</pre></details>';
-    dlg.innerHTML = pvShell(n, body, '<button class="btn primary" data-act="label-dl">' + icon('download') + 'Descargar etiqueta</button><button class="btn" data-act="label-back">Volver a la nota</button>');
+    dlg.innerHTML = pvShell(n, body, '<button class="btn primary" data-act="label-dl">' + icon('download') + 'Descargar etiqueta</button>' + (isAdmin() ? '<button class="btn" data-act="label-rev">' + (rev ? 'Reactivar enlace' : 'Desactivar enlace') + '</button>' : '') + '<button class="btn" data-act="label-back">Volver a la nota</button>');
   } catch (e) { try { console.error(e); } catch (x) { } toast('No se pudo crear la etiqueta.', true); }
+}
+async function labelRevocar() {
+  if (!LB || !isAdmin()) return; const n = Object.assign({ id: LB.n.id }, S.notas[LB.n.id]); if (!S.notas[LB.n.id]) return;
+  const nuevo = !n.qrRevocado;
+  const hacer = async () => { await put('notas', n.id, Object.assign({}, n, { qrRevocado: nuevo, actualizadoEn: Date.now() })); toast(nuevo ? 'Enlace desactivado.' : 'Enlace reactivado.'); openLabel(LB.kind); };
+  if (nuevo) confirmBox('¿Desactivar el enlace de la nota ' + n.folio + '? Quien escanee el QR ya no verá su estado. Puedes reactivarlo cuando quieras.', 'Desactivar', hacer, 'danger'); else hacer();
 }
 async function labelDownload() {
   if (!LB || !LB.blob) return;
-  try { await saveBlobFile(LB.blob, 'Etiqueta-' + LB.n.folio + '.png', 'image/png'); } catch (e) { toast('No se pudo descargar la etiqueta.', true); }
+  try { await saveBlobFile(LB.blob, 'Etiqueta-' + (LB.kind === 'entrega' ? 'entrega-' : '') + LB.n.folio + '.png', 'image/png'); } catch (e) { toast('No se pudo descargar la etiqueta.', true); }
+}
+async function labelPieza(code) {
+  const c = S.catalogo[code]; if (!c) return;
+  try {
+    const r = Etiqueta.renderPieza({ codigo: code, desc: c.desc, tipo: c.tipo }, { money });
+    const blob = await new Promise(res => r.canvas.toBlob(res, 'image/png')); await saveBlobFile(blob, 'Etiqueta-pieza-' + code + '.png', 'image/png');
+  } catch (e) { toast('No se pudo crear la etiqueta.', true); }
 }
 /* ============ Lector de códigos (E3.5) ============
    Los lectores Bluetooth/USB escriben como un teclado, muy rápido. Se detecta la ráfaga, se quita lo que haya escrito en el campo
@@ -1856,7 +1892,7 @@ function openItemForm(code) {
   const c = code ? S.catalogo[code] : null;
   const st = c ? { isNew: false, codigo: code, tipo: c.tipo, desc: c.desc, precio: c.precio, costo: c.costo || 0, foto: c.foto || '', touched: true }
     : { isNew: true, codigo: nextCode('A'), tipo: 'A', desc: '', precio: '', costo: '', foto: '', touched: false };
-  openDlg('item', dlgShell(c ? 'Editar artículo' : 'Nuevo artículo', itemFormBody(st), '<button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="save-item">Guardar</button>'), st);
+  openDlg('item', dlgShell(c ? 'Editar artículo' : 'Nuevo artículo', itemFormBody(st), '<button class="btn" data-act="close">Cancelar</button>' + (c ? '<button class="btn" data-act="label-pieza">Etiqueta</button>' : '') + '<button class="btn primary" data-act="save-item">Guardar</button>'), st);
 }
 function resizeImage(file, maxSide, q) {
   return new Promise((res, rej) => {
@@ -2689,6 +2725,9 @@ dlg.addEventListener('click', e => {
   else if (a === 'share-img') pvSheet(true);
   else if (a === 'label') openLabel();
   else if (a === 'label-dl') labelDownload();
+  else if (a === 'label-k') openLabel(b.dataset.v);
+  else if (a === 'label-rev') labelRevocar();
+  else if (a === 'label-pieza') labelPieza(DLG && DLG.codigo);
   else if (a === 'label-back') { if (PV) openPreview(PV.n, false); }
   else if (a === 'pv-sheet-close') pvSheet(false);
   else if (a === 'pv-download') downloadImg();
