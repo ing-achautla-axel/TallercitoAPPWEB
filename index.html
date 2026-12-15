@@ -829,6 +829,15 @@ const SB_T = {
   gastos: { t: 'gastos', key: 'id', sig: 'actualizado_en',
     from: r => ({ fecha: r.fecha, concepto: r.concepto, categoria: r.categoria || 'Otro', monto: +r.monto || 0, metodo: r.metodo || 'efectivo', anulado: !!r.anulado, creadoEn: iso0(r.creado_en), actualizadoEn: iso0(r.actualizado_en) }),
     to: (id, d) => ({ id, fecha: d.fecha, concepto: String(d.concepto || '').slice(0, 120), categoria: String(d.categoria || 'Otro').slice(0, 40), monto: Math.max(0, num(d.monto)), metodo: ['efectivo', 'transferencia', 'tarjeta'].includes(d.metodo) ? d.metodo : 'efectivo', anulado: !!d.anulado, actualizado_en: new Date().toISOString() }) },
+  inventario_mov: { t: 'inventario_mov', key: 'id', sig: 'actualizado_en',
+    from: r => ({ fecha: r.fecha, codigo: r.codigo, tipo: r.tipo, cantidad: +r.cantidad || 0, costoUnit: r.costo_unit == null ? null : +r.costo_unit, proveedorId: r.proveedor_id || '', ocId: r.oc_id || '', nota: r.nota || '', creadoEn: iso0(r.creado_en) }),
+    to: (id, d) => ({ id, fecha: d.fecha, codigo: d.codigo, tipo: d.tipo, cantidad: num(d.cantidad), costo_unit: d.costoUnit == null || d.costoUnit === '' ? null : Math.max(0, num(d.costoUnit)), proveedor_id: d.proveedorId || null, oc_id: d.ocId || null, nota: String(d.nota || '').slice(0, 200) || null, creado_en: d.creadoEn ? new Date(d.creadoEn).toISOString() : new Date().toISOString(), actualizado_en: new Date().toISOString() }) },
+  proveedores: { t: 'proveedores', key: 'id', sig: 'actualizado_en',
+    from: r => ({ nombre: r.nombre, telefono: r.telefono || '', notas: r.notas || '', activo: r.activo !== false }),
+    to: (id, d) => ({ id, nombre: String(d.nombre || '').slice(0, 80), telefono: String(d.telefono || '').slice(0, 30) || null, notas: String(d.notas || '').slice(0, 300) || null, activo: d.activo !== false, actualizado_en: new Date().toISOString() }) },
+  ordenes_compra: { t: 'ordenes_compra', key: 'id', sig: 'actualizado_en',
+    from: r => ({ folio: r.folio, fecha: r.fecha, proveedorId: r.proveedor_id || '', lineas: Array.isArray(r.lineas) ? r.lineas : [], estado: r.estado || 'pedida', recibidaEn: r.recibida_en || '' }),
+    to: (id, d) => ({ id, folio: d.folio, fecha: d.fecha, proveedor_id: d.proveedorId || null, lineas: d.lineas || [], estado: d.estado || 'pedida', recibida_en: d.recibidaEn || null, actualizado_en: new Date().toISOString() }) },
   config: { t: 'config', key: 'id', sig: '',
     from: r => ({ telefono: r.telefono || '', direccion: r.direccion || '', ajustes: (r.ajustes && typeof r.ajustes === 'object') ? r.ajustes : {}, seeded: true }),
     to: (id, d) => ({ id: 'app', telefono: d.telefono || '', direccion: d.direccion || '', ajustes: d.ajustes || {} }) }
@@ -870,7 +879,7 @@ const KV = (() => {
 const SB_PRIO = { clientes: 0, catalogo: 1, config: 2, notas: 3 };
 const SQ = { on: false, gen: 0, ops: [], folios: [], online: true, running: null, syncing: false, again: false, noBlock: false, timer: 0, ct: 0, sigs: {} };
 const qSave = () => KV.set('cola', SQ.ops);
-function cacheSave() { clearTimeout(SQ.ct); SQ.ct = setTimeout(() => { KV.set('datos', { clientes: S.clientes, catalogo: S.catalogo, notas: S.notas, gastos: isAdmin() ? S.gastos : {}, config: S.config }); }, 250); }
+function cacheSave() { clearTimeout(SQ.ct); SQ.ct = setTimeout(() => { KV.set('datos', { clientes: S.clientes, catalogo: S.catalogo, notas: S.notas, gastos: isAdmin() ? S.gastos : {}, inventario_mov: isAdmin() ? S.inventario_mov : {}, proveedores: isAdmin() ? S.proveedores : {}, ordenes_compra: isAdmin() ? S.ordenes_compra : {}, config: S.config }); }, 250); }
 const pendOf = (col, id) => SQ.on && SQ.ops.some(o => o.col === col && o.id === id);
 function sbEnqueue(op, col, id, data) {
   const ex = SQ.ops.find(o => o.col === col && o.id === id);
@@ -953,7 +962,7 @@ async function pullCol(col) {
   });
   S[col] = next; S.ready[col] = true; cacheSave(); scheduleRender();
 }
-async function pullAll() { for (const c of ['config', 'clientes', 'catalogo', 'notas', 'gastos']) { if (!SQ.on) return; if (c === 'gastos' && !isAdmin()) { S.ready.gastos = true; continue; } await pullCol(c); } }
+async function pullAll() { for (const c of ['config', 'clientes', 'catalogo', 'notas', 'gastos', 'inventario_mov', 'proveedores', 'ordenes_compra']) { if (!SQ.on) return; if (ADMIN_COLS.includes(c) && !isAdmin()) { S.ready.gastos = true; continue; } await pullCol(c); } }
 
 async function topUpFolios(force) {
   if (!canEdit() || SQ.noBlock || (!force && SQ.folios.length > 5)) return;
@@ -1004,7 +1013,7 @@ async function sbStart() {
   if (!SQ.on || gen !== SQ.gen) return;
   SQ.ops = Array.isArray(q) ? q : []; SQ.folios = Array.isArray(f) ? f : [];
   if (d) {
-    S.clientes = d.clientes || {}; S.catalogo = d.catalogo || {}; S.notas = d.notas || {}; S.gastos = isAdmin() ? (d.gastos || {}) : {}; S.config = Object.assign({ seeded: true }, d.config || {});
+    S.clientes = d.clientes || {}; S.catalogo = d.catalogo || {}; S.notas = d.notas || {}; S.gastos = isAdmin() ? (d.gastos || {}) : {}; S.inventario_mov = isAdmin() ? (d.inventario_mov || {}) : {}; S.proveedores = isAdmin() ? (d.proveedores || {}) : {}; S.ordenes_compra = isAdmin() ? (d.ordenes_compra || {}) : {}; S.config = Object.assign({ seeded: true }, d.config || {});
     SQ.ops.forEach(o => { if (o.col === 'config') { if (o.op === 'set') S.config = Object.assign({ seeded: true }, o.data); } else if (o.op === 'set') S[o.col][o.id] = o.data; else delete S[o.col][o.id]; });
     Object.keys(S.ready).forEach(k => { S.ready[k] = true; });
   }
@@ -1094,11 +1103,12 @@ function atendioHTML() {
 }
 
 /* ============ Datos: nube (db) con respaldo local ============ */
-const S = { clientes: {}, catalogo: {}, notas: {}, gastos: {}, config: {}, ready: { clientes: false, catalogo: false, notas: false, gastos: false, config: false }, sync: 'local' };
+const ADMIN_COLS = ['gastos', 'inventario_mov', 'proveedores', 'ordenes_compra'];
+const S = { clientes: {}, catalogo: {}, notas: {}, gastos: {}, inventario_mov: {}, proveedores: {}, ordenes_compra: {}, config: {}, ready: { clientes: false, catalogo: false, notas: false, gastos: false, inventario_mov: false, proveedores: false, ordenes_compra: false, config: false }, sync: 'local' };
 let DBH = null, DL = null, seeding = false, lsWarned = false;
 const LS = 'tp1_';
 function lsLoad() {
-  ['clientes', 'catalogo', 'notas', 'gastos', 'config'].forEach(c => {
+  ['clientes', 'catalogo', 'notas', 'gastos', 'inventario_mov', 'proveedores', 'ordenes_compra', 'config'].forEach(c => {
     try { const v = JSON.parse(localStorage.getItem(LS + c) || 'null'); if (v) S[c] = v; } catch (e) { }
   });
 }
@@ -1120,7 +1130,7 @@ function writeErr(e) {
 }
 async function put(col, id, obj, force) {
   if (!force && !canEdit()) { toast('Tu usuario es de solo lectura.', true); return false; }
-  if (!force && (col === 'catalogo' || col === 'config' || col === 'gastos') && !isAdmin()) { toast('Solo el administrador puede cambiar precios y datos del taller.', true); return false; }
+  if (!force && (col === 'catalogo' || col === 'config' || ADMIN_COLS.includes(col)) && !isAdmin()) { toast('Solo el administrador puede cambiar precios y datos del taller.', true); return false; }
   const clean = clone(obj);
   if (col === 'config') S.config = clean; else S[col] = Object.assign({}, S[col], { [id]: clean });
   if (SQ.on) { sbEnqueue('set', col, col === 'config' ? 'app' : id, clean); return true; }
@@ -1472,7 +1482,8 @@ dlg.addEventListener('input', e => {
   if (DLG && DLG.type === 'client' && t.dataset.d) { setBind(t); if (t.dataset.ac) showAC(t); return; }
   if (DLG && DLG.type === 'taller' && t.dataset.d) { DLG.vals[t.dataset.d] = t.value; }
   if (DLG && DLG.type === 'ajustes' && t.dataset.a) { ajBind(t); }
-  if (DLG && DLG.type === 'gasto' && t.dataset.g) { DLG[t.dataset.g] = t.value; }
+  if (DLG && (DLG.type === 'gasto' || DLG.inv) && t.dataset.g) { DLG[t.dataset.g] = t.value; if (DLG.type === 'oc' && t.dataset.g === 'add' && t.value) { ocAdd(t.value); t.value = ''; DLG.add = ''; } }
+  if (DLG && DLG.type === 'oc' && t.dataset.ol) { const p = t.dataset.ol.split(':'); if (DLG.lineas[+p[0]]) DLG.lineas[+p[0]][p[1]] = t.value; }
   if (DLG && DLG.type === 'extra' && t.dataset.x) { DLG[t.dataset.x] = t.value; if (t.dataset.x === 'q') renderExtra(); }
 });
 dlg.addEventListener('focusin', e => { const t = e.target; if (DLG && DLG.type === 'client' && t.dataset && t.dataset.ac) showAC(t); });
@@ -2589,8 +2600,8 @@ const nowHM = () => { const d = new Date(); return pad(d.getHours(), 2) + ':' + 
 const vencidaN = n => { const f = String(n.entregaFecha || '').slice(0, 10); if (!f) return false; const t = todayISO(); return f < t || (f === t && n.entregaHora && String(n.entregaHora).slice(0, 5) < nowHM()); };
 const enTaller = () => notasList().filter(n => estOf(n) === 'proceso' && (n.maquinas || []).length).sort((a, b) => String(a.entregaFecha || '9999').localeCompare(String(b.entregaFecha || '9999')) || String(a.folio).localeCompare(String(b.folio)));
 function renderTaller() {
-  $('#tl-tabs').innerHTML = [['prod', 'Producción'], ['gar', 'Garantías'], ['caja', 'Caja']].concat(isAdmin() ? [['fin', 'Finanzas']] : []).map(t => '<button type="button" data-act="tl-tab" data-v="' + t[0] + '" aria-pressed="' + (TL.tab === t[0]) + '">' + t[1] + '</button>').join('');
-  if (TL.tab === 'gar') renderGar(); else if (TL.tab === 'fin' && isAdmin()) renderFin(); else if (TL.tab === 'caja') renderCaja(); else renderProd();
+  $('#tl-tabs').innerHTML = [['prod', 'Producción'], ['gar', 'Garantías'], ['caja', 'Caja']].concat(isAdmin() ? [['inv', 'Inventario'], ['fin', 'Finanzas']] : []).map(t => '<button type="button" data-act="tl-tab" data-v="' + t[0] + '" aria-pressed="' + (TL.tab === t[0]) + '">' + t[1] + '</button>').join('');
+  if (TL.tab === 'gar') renderGar(); else if (TL.tab === 'inv' && isAdmin()) renderInv(); else if (TL.tab === 'fin' && isAdmin()) renderFin(); else if (TL.tab === 'caja') renderCaja(); else renderProd();
 }
 function renderProd() {
   const all = enTaller(), ro = !canEdit(), et = etapas().filter(e => e.id !== 'entregado'), nv = all.filter(vencidaN).length;
@@ -2696,10 +2707,135 @@ function cajaDif() {
   const d = Math.round((num(TL.contado) - efe) * 100) / 100;
   el.className = 'hint ' + (d === 0 ? 'ok' : 'err'); el.textContent = d === 0 ? 'La caja cuadra.' : (d > 0 ? 'Sobran ' : 'Faltan ') + money(Math.abs(d)) + ' contra lo esperado.';
 }
+$('#v-taller').addEventListener('input', e => { const t = e.target; if (t.dataset.ivc) INV.conteo[t.dataset.ivc] = t.value; else if (t.dataset.iv === 'q') { INV.q = t.value; const pos = t.selectionStart; renderInv(); const n = $('#iv-q'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } });
 $('#v-taller').addEventListener('change', e => { const t = e.target; if (t.dataset.fin === 'mes') { FIN.mes = t.value; renderFin(); } });
 $('#v-taller').addEventListener('input', e => { const t = e.target; if (t.dataset.tl === 'contado') { TL.contado = t.value; cajaDif(); } else if (t.dataset.tl === 'fecha') { TL.fecha = t.value; renderCaja(); } });
 $('#v-taller').addEventListener('change', e => { const t = e.target; if (t.dataset.tl === 'etapa') cambiarEtapa(t.dataset.id, t.value); });
 
+/* ============ Inventario (Fase 6, solo administrador) ============
+   Existencias = último conteo + entradas + ajustes − lo vendido en notas entregadas después del conteo (sin captura doble).
+   Costo promedio ponderado. Los movimientos solo se agregan. */
+const INV = { v: 'exist', q: '', conteo: {} };
+const invCat = () => Object.keys(S.catalogo).map(k => Object.assign({ codigo: k }, S.catalogo[k])).filter(c => c.tipo === 'R' || c.tipo === 'A').sort((a, b) => String(a.desc).localeCompare(String(b.desc), 'es'));
+const invMin = c => +((AJ().stockMin || {})[c]) || 0;
+function kardex(cod) {
+  const mv = Object.keys(S.inventario_mov).map(id => Object.assign({ id }, S.inventario_mov[id])).filter(m => m.codigo === cod)
+    .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || (a.creadoEn || 0) - (b.creadoEn || 0));
+  let ci = -1; mv.forEach((m, i) => { if (m.tipo === 'conteo') ci = i; });
+  if (ci < 0) return null;
+  const base = mv[ci], ev = mv.slice(ci).map(m => ({ f: m.fecha, ord: 0, m }));
+  notasList().forEach(n => {
+    if (estOf(n) !== 'entregado' || !n.entregadoEn || String(n.entregadoEn).slice(0, 10) <= base.fecha) return;
+    let q = 0; (n.maquinas || []).forEach(m => (m.items || []).forEach(i => { if (i.codigo === cod) q += +i.cant || 0; })); (n.sueltos || []).forEach(i => { if (i.codigo === cod) q += +i.cant || 0; });
+    if (q > 0) ev.push({ f: String(n.entregadoEn).slice(0, 10), ord: 1, venta: { folio: n.folio, cant: q, cli: cname(n) } });
+  });
+  ev.sort((a, b) => String(a.f).localeCompare(String(b.f)) || a.ord - b.ord);
+  let qty = 0, avg = 0; const rows = [];
+  ev.forEach(e => {
+    let txt, d;
+    if (e.venta) { qty -= e.venta.cant; d = -e.venta.cant; txt = 'Venta · nota ' + e.venta.folio; }
+    else { const m = e.m;
+      if (m.tipo === 'conteo') { qty = m.cantidad; avg = m.costoUnit != null ? m.costoUnit : (+(S.catalogo[cod] || {}).costo || 0); d = m.cantidad; txt = 'Conteo físico'; }
+      else if (m.tipo === 'entrada') { const b = Math.max(qty, 0), c = m.costoUnit != null ? m.costoUnit : avg; avg = (b + m.cantidad) > 0 ? (b * avg + m.cantidad * c) / (b + m.cantidad) : c; qty += m.cantidad; d = m.cantidad; txt = 'Entrada' + (m.costoUnit != null ? ' a ' + money(m.costoUnit) : ''); }
+      else { qty += m.cantidad; d = m.cantidad; txt = 'Ajuste' + (m.nota ? ': ' + m.nota : ''); } }
+    rows.push({ f: e.f, txt, d, qty, avg });
+  });
+  return { rows, qty, avg, conteo: base.fecha };
+}
+const nProv = id => (S.proveedores[id] || {}).nombre || '—';
+function renderInv() {
+  const tabs = [['exist', 'Existencias'], ['conteo', 'Conteo'], ['compras', 'Compras'], ['prov', 'Proveedores']];
+  let h = '<div class="seg" role="group" aria-label="Inventario">' + tabs.map(t => '<button type="button" data-act="inv-v" data-v="' + t[0] + '" aria-pressed="' + (INV.v === t[0]) + '">' + t[1] + '</button>').join('') + '</div>';
+  if (INV.v === 'exist') {
+    const rows = invCat().map(c => ({ c, k: kardex(c.codigo) })).filter(x => x.k);
+    const val = rows.reduce((a, x) => a + Math.max(x.k.qty, 0) * x.k.avg, 0), bajos = rows.filter(x => invMin(x.c.codigo) > 0 && x.k.qty <= invMin(x.c.codigo)).length;
+    h += '<div class="card"><div class="kpis"><div class="kpi"><b class="num">' + esc(money(val)) + '</b><span>Valor del inventario (costo promedio)</span></div><div class="kpi"><b class="num">' + bajos + '</b><span>Bajo el mínimo</span></div></div></div>';
+    h += rows.length ? rows.map(x => { const m = invMin(x.c.codigo), bajo = m > 0 && x.k.qty <= m;
+      return '<button type="button" class="card pk-row" data-act="inv-item" data-id="' + esc(x.c.codigo) + '"><div class="t"><b>' + esc(x.c.desc) + '</b><span class="sub">' + esc(x.c.codigo) + ' · costo prom. ' + esc(money(x.k.avg)) + (m ? ' · mínimo ' + m : '') + '</span></div><div class="pr"><b class="num">' + x.k.qty + '</b>' + (bajo ? '<span class="stag st-late">Bajo mínimo</span>' : '') + '</div></button>'; }).join('')
+      : '<div class="card"><span class="sub">Aún no hay existencias. Empieza en «Conteo»: anota cuántas piezas hay hoy de cada refacción o accesorio.</span></div>';
+  } else if (INV.v === 'conteo') {
+    const q = norm(INV.q);
+    h += '<div class="card"><p class="sub">Cuenta lo que hay en el estante y anótalo. Se guarda como conteo de hoy (al cierre del día): desde mañana, cada venta entregada lo descuenta sola. Deja en blanco lo que no vas a controlar.</p><div class="field searchbox"><label for="iv-q">Buscar</label><input id="iv-q" type="search" data-iv="q" value="' + esc(INV.q) + '" autocomplete="off" placeholder="Nombre o código"></div></div>';
+    const lista = invCat().filter(c => !q || norm(c.desc + ' ' + c.codigo).includes(q));
+    h += '<div class="card">' + (lista.length ? lista.map(c => { const k = kardex(c.codigo);
+      return '<div class="row between" style="gap:8px;margin:6px 0"><div><b>' + esc(c.desc) + '</b><div class="sub">' + esc(c.codigo) + (k ? ' · ahora ' + k.qty : ' · sin contar') + '</div></div><input class="num" style="width:84px" inputmode="decimal" data-ivc="' + esc(c.codigo) + '" value="' + esc(INV.conteo[c.codigo] || '') + '" placeholder="Cant." aria-label="Conteo de ' + esc(c.desc) + '"></div>'; }).join('') : '<span class="sub">No hay refacciones ni accesorios en la lista de precios.</span>') +
+      '<button class="btn primary" data-act="inv-conteo-save" style="margin-top:10px">Guardar conteo</button></div>';
+  } else if (INV.v === 'prov') {
+    h += '<button class="btn primary" data-act="prov-add">' + icon('plus') + 'Agregar proveedor</button>' +
+      (Object.keys(S.proveedores).length ? Object.keys(S.proveedores).map(id => Object.assign({ id }, S.proveedores[id])).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(p => '<div class="card row between" style="' + (p.activo ? '' : 'opacity:.5') + '"><div><b>' + esc(p.nombre) + '</b><div class="sub">' + esc(p.telefono || 'Sin teléfono') + (p.notas ? ' · ' + esc(p.notas) : '') + '</div></div><button class="btn sm" data-act="prov-act" data-id="' + p.id + '">' + (p.activo ? 'Desactivar' : 'Activar') + '</button></div>').join('') : '<div class="card"><span class="sub">Todavía no hay proveedores.</span></div>');
+  } else {
+    h += '<button class="btn primary" data-act="oc-new">' + icon('plus') + 'Nueva orden de compra</button>';
+    const ocs = Object.keys(S.ordenes_compra).map(id => Object.assign({ id }, S.ordenes_compra[id])).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || String(b.folio).localeCompare(String(a.folio)));
+    h += ocs.length ? ocs.map(o => { const tot = (o.lineas || []).reduce((a, l) => a + (+l.cant || 0) * (+l.costo || 0), 0);
+      return '<div class="card"><div class="row between"><div><b>Orden ' + esc(o.folio) + ' · ' + esc(nProv(o.proveedorId)) + '</b><div class="sub">' + esc(fmtDate(o.fecha)) + ' · ' + (o.lineas || []).length + ' artículo(s) · ' + esc(money(tot)) + '</div></div><span class="stag ' + (o.estado === 'recibida' ? 'st-ok' : o.estado === 'cancelada' ? 'st-late' : 'st-warn') + '">' + (o.estado === 'recibida' ? 'Recibida' : o.estado === 'cancelada' ? 'Cancelada' : 'Pedida') + '</span></div>' +
+        '<div class="sub" style="margin-top:6px">' + (o.lineas || []).map(l => esc(l.cant + ' × ' + l.desc)).join(' · ') + '</div>' +
+        (o.estado === 'pedida' ? '<div class="row" style="gap:8px;margin-top:8px"><button class="btn sm primary" data-act="oc-recibir" data-id="' + o.id + '">Recibir mercancía</button><button class="btn sm" data-act="oc-cancelar" data-id="' + o.id + '">Cancelar</button></div>' : '') + '</div>'; }).join('') : '<div class="card"><span class="sub">No hay órdenes de compra.</span></div>';
+  }
+  $('#tl-body').innerHTML = h;
+}
+async function invMov(o) { return put('inventario_mov', o.id || uid('v'), Object.assign({ fecha: todayISO(), creadoEn: Date.now() }, o)); }
+async function guardarConteo() {
+  const hoy = todayISO(); let n = 0;
+  for (const cod of Object.keys(INV.conteo)) { const v = INV.conteo[cod]; if (v === '' || v == null || !isFinite(parseFloat(v)) || parseFloat(v) < 0) continue;
+    const c = S.catalogo[cod]; if (!c) continue; await invMov({ codigo: cod, tipo: 'conteo', cantidad: num(v), costoUnit: +c.costo || 0, nota: 'Conteo físico' }); n++; }
+  INV.conteo = {}; toast(n ? 'Conteo guardado (' + n + ' artículos).' : 'No escribiste ninguna cantidad.', !n); INV.v = 'exist'; renderInv();
+}
+function openInvItem(cod) {
+  const c = S.catalogo[cod], k = kardex(cod); if (!c || !k) return;
+  openDlg('inv', dlgShell(c.desc, '<div class="kpis"><div class="kpi"><b class="num">' + k.qty + '</b><span>Existencias</span></div><div class="kpi"><b class="num">' + esc(money(k.avg)) + '</b><span>Costo promedio</span></div></div>' +
+    '<div class="field"><label for="iv-m">Stock mínimo (avisa cuando llegue a esta cantidad)</label><input id="iv-m" inputmode="decimal" data-g="min" value="' + (invMin(cod) || '') + '" placeholder="0"></div>' +
+    '<h3 class="h-sec" style="margin-top:12px">Kárdex</h3><div style="max-height:220px;overflow:auto">' + k.rows.slice().reverse().map(r => '<div class="row between" style="margin:4px 0"><div><b>' + esc(r.txt) + '</b><div class="sub">' + esc(fmtDate(r.f)) + '</div></div><div style="text-align:right"><b class="num">' + (r.d > 0 ? '+' : '') + r.d + '</b><div class="sub">quedan ' + r.qty + '</div></div></div>').join('') + '</div>',
+    '<button class="btn" data-act="inv-entrada">Entrada</button><button class="btn" data-act="inv-ajuste">Ajuste</button><button class="btn primary" data-act="inv-min-save">Guardar mínimo</button>'), { inv: true, cod, min: invMin(cod) || '' });
+}
+function openInvForm(tipo) {
+  const cod = DLG.cod, c = S.catalogo[cod], k = kardex(cod); if (!c) return;
+  const ent = tipo === 'entrada';
+  openDlg('inv-mov', dlgShell((ent ? 'Entrada · ' : 'Ajuste · ') + c.desc,
+    '<div class="field"><label for="iv-c">' + (ent ? 'Cantidad que entra' : 'Cantidad a sumar o restar (ej. -2)') + '</label><input id="iv-c" inputmode="decimal" data-g="cant" placeholder="0"></div>' +
+    (ent ? '<div class="field"><label for="iv-k">Costo por pieza</label><input id="iv-k" inputmode="decimal" data-g="costo" value="' + esc(k ? Math.round(k.avg * 100) / 100 : '') + '"></div><div class="field"><label for="iv-p">Proveedor</label><select id="iv-p" data-g="prov"><option value="">—</option>' + Object.keys(S.proveedores).filter(i => S.proveedores[i].activo).map(i => '<option value="' + i + '">' + esc(S.proveedores[i].nombre) + '</option>').join('') + '</select></div>'
+      : '<div class="field"><label for="iv-n">Motivo</label><input id="iv-n" data-g="nota" maxlength="200" placeholder="Ej. pieza dañada, diferencia de conteo"></div>') +
+    '<p class="sub">Los movimientos no se borran ni se editan: si te equivocas, haz un ajuste en sentido contrario.</p>',
+    '<button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="inv-mov-save">Guardar</button>'), { inv: true, cod, tipo, cant: '', costo: k ? Math.round(k.avg * 100) / 100 : '', prov: '', nota: '' });
+}
+async function guardarInvMov() {
+  const G = DLG, q = num(G.cant);
+  if (G.tipo === 'entrada' ? !(q > 0) : !q) { toast(G.tipo === 'entrada' ? 'Escribe una cantidad mayor a 0.' : 'Escribe la cantidad del ajuste.', true); return; }
+  if (G.tipo === 'ajuste' && !String(G.nota).trim()) { toast('Escribe el motivo del ajuste.', true); return; }
+  closeDlg();
+  await invMov({ codigo: G.cod, tipo: G.tipo, cantidad: q, costoUnit: G.tipo === 'entrada' ? num(G.costo) : null, proveedorId: G.prov || '', nota: G.tipo === 'ajuste' ? String(G.nota).trim() : '' });
+  toast('Movimiento guardado.'); renderInv();
+}
+async function guardarMin() { const v = Math.max(0, num(DLG.min)), a = clone(S.config.ajustes || {}); a.stockMin = Object.assign({}, a.stockMin); if (v > 0) a.stockMin[DLG.cod] = v; else delete a.stockMin[DLG.cod]; closeDlg(); await put('config', 'app', Object.assign({}, S.config, { ajustes: a })); toast('Mínimo guardado.'); renderInv(); }
+function openProv() {
+  openDlg('prov', dlgShell('Agregar proveedor', '<div class="field"><label for="pv-n">Nombre</label><input id="pv-n" data-g="nombre" maxlength="80" autocomplete="off"></div><div class="field"><label for="pv-t">Teléfono</label><input id="pv-t" inputmode="tel" data-g="telefono" maxlength="30"></div><div class="field"><label for="pv-o">Notas</label><input id="pv-o" data-g="notas" maxlength="300" placeholder="Qué surte, días de entrega…"></div>',
+    '<button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="prov-save">Guardar proveedor</button>'), { inv: true, nombre: '', telefono: '', notas: '' });
+}
+async function guardarProv() { const n = String(DLG.nombre).trim(); if (!n) { toast('Escribe el nombre.', true); return; } const G = DLG; closeDlg(); await put('proveedores', uid('p'), { nombre: n, telefono: G.telefono.trim(), notas: G.notas.trim(), activo: true }); toast('Proveedor guardado.'); renderInv(); }
+function ocLineasHTML() { const L = DLG.lineas; return L.length ? L.map((l, i) => '<div class="row between" style="gap:6px;margin:6px 0"><div style="flex:1"><b>' + esc(l.desc) + '</b></div><input class="num" style="width:62px" inputmode="decimal" data-ol="' + i + ':cant" value="' + esc(l.cant) + '" aria-label="Cantidad"><input class="num" style="width:78px" inputmode="decimal" data-ol="' + i + ':costo" value="' + esc(l.costo) + '" aria-label="Costo"><button class="btn sm" data-act="oc-quitar" data-i="' + i + '" aria-label="Quitar">×</button></div>').join('') : '<span class="sub">Agrega artículos de la lista.</span>'; }
+function openOC() {
+  const hoy = invCat().filter(c => { const k = kardex(c.codigo); return k && invMin(c.codigo) > 0 && k.qty <= invMin(c.codigo); });
+  openDlg('oc', dlgShell('Nueva orden de compra', '<div class="field"><label for="oc-p">Proveedor</label><select id="oc-p" data-g="prov"><option value="">—</option>' + Object.keys(S.proveedores).filter(i => S.proveedores[i].activo).map(i => '<option value="' + i + '">' + esc(S.proveedores[i].nombre) + '</option>').join('') + '</select></div>' +
+    '<div class="field"><label for="oc-a">Agregar artículo</label><select id="oc-a" data-g="add"><option value="">Elige…</option>' + invCat().map(c => '<option value="' + esc(c.codigo) + '">' + esc(c.desc) + '</option>').join('') + '</select></div>' +
+    (hoy.length ? '<button class="btn sm" data-act="oc-bajos">Agregar los ' + hoy.length + ' que están bajo el mínimo</button>' : '') +
+    '<div class="row between sub" style="margin-top:8px"><span>Artículo</span><span>Cant. · Costo</span></div><div id="oc-l">' + '' + '</div>',
+    '<button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="oc-save">Guardar orden</button>'), { inv: true, prov: '', add: '', lineas: [] });
+  $('#oc-l').innerHTML = ocLineasHTML();
+}
+function ocAdd(cod) { const c = S.catalogo[cod]; if (!c || DLG.lineas.some(l => l.codigo === cod)) return; const k = kardex(cod), m = invMin(cod); DLG.lineas.push({ codigo: cod, desc: c.desc, cant: String(Math.max(1, m ? m * 2 - (k ? k.qty : 0) : 1)), costo: String(Math.round((k ? k.avg : +c.costo || 0) * 100) / 100) }); $('#oc-l').innerHTML = ocLineasHTML(); }
+async function guardarOC() {
+  const L = DLG.lineas.map(l => ({ codigo: l.codigo, desc: l.desc, cant: num(l.cant), costo: num(l.costo) })).filter(l => l.cant > 0);
+  if (!DLG.prov) { toast('Elige el proveedor.', true); return; } if (!L.length) { toast('Agrega al menos un artículo con cantidad.', true); return; }
+  const G = DLG, n = Object.keys(S.ordenes_compra).length + 1; closeDlg();
+  await put('ordenes_compra', uid('oc'), { folio: 'OC-' + pad(n, 3), fecha: todayISO(), proveedorId: G.prov, lineas: L, estado: 'pedida', recibidaEn: '' }); toast('Orden guardada.'); renderInv();
+}
+async function recibirOC(id) {
+  const o = S.ordenes_compra[id]; if (!o || o.estado !== 'pedida') return;
+  for (let i = 0; i < o.lineas.length; i++) { const l = o.lineas[i], mid = 'oc_' + id + '_' + i;
+    if (!S.inventario_mov[mid] && kardex(l.codigo)) await put('inventario_mov', mid, { fecha: todayISO(), codigo: l.codigo, tipo: 'entrada', cantidad: l.cant, costoUnit: l.costo, proveedorId: o.proveedorId, ocId: id, nota: 'Orden ' + o.folio, creadoEn: Date.now() }); }
+  const sin = o.lineas.filter(l => !kardex(l.codigo)).length;
+  await put('ordenes_compra', id, Object.assign({}, o, { estado: 'recibida', recibidaEn: todayISO() }));
+  toast(sin ? 'Recibida. ' + sin + ' artículo(s) sin conteo inicial no se sumaron: cuéntalos primero.' : 'Mercancía recibida y sumada a existencias.', !!sin); renderInv();
+}
 /* ============ Garantías activas (E5.2): arrancan al marcar la nota como entregada ============ */
 const GV = { ver: 'vigentes' };
 const diasA = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 86400000);
@@ -2827,6 +2963,14 @@ document.addEventListener('click', e => {
   else if (a === 'tl-wa') avisoWA(id);
   else if (a === 'gar-ver') { GV.ver = b.dataset.v; renderGar(); }
   else if (a === 'fin-add') openGasto();
+  else if (a === 'inv-v') { INV.v = b.dataset.v; renderInv(); }
+  else if (a === 'inv-item') openInvItem(id);
+  else if (a === 'inv-conteo-save') guardarConteo();
+  else if (a === 'prov-add') openProv();
+  else if (a === 'prov-act') { const p = S.proveedores[id]; if (p) put('proveedores', id, Object.assign({}, p, { activo: !p.activo })).then(renderInv); }
+  else if (a === 'oc-new') openOC();
+  else if (a === 'oc-recibir') confirmBox('¿Recibir la mercancía de esta orden? Se suma a existencias con su costo.', 'Sí, recibida', () => recibirOC(id), 'primary');
+  else if (a === 'oc-cancelar') confirmBox('¿Cancelar la orden?', 'Cancelar orden', async () => { const o = S.ordenes_compra[id]; if (o) { await put('ordenes_compra', id, Object.assign({}, o, { estado: 'cancelada' })); renderInv(); } });
   else if (a === 'fin-anular') { const g = S.gastos[id]; if (g) confirmBox('¿Anular el gasto «' + g.concepto + '»? No se borra: queda tachado y deja de contar.', 'Anular', async () => { await put('gastos', id, Object.assign({}, g, { anulado: true })); renderFin(); }); }
   else if (a === 'tl-extra') openExtra(id);
   else if (a === 'ficha') openFicha(id);
@@ -2931,6 +3075,14 @@ dlg.addEventListener('click', e => {
   else if (a === 'pv-xlsx') pvExport('xlsx');
   else if (a === 'extra-save' && DLG && DLG.type === 'extra') guardarExtra();
   else if (a === 'gasto-save' && DLG && DLG.type === 'gasto') guardarGasto();
+  else if (a === 'inv-entrada' && DLG && DLG.type === 'inv') openInvForm('entrada');
+  else if (a === 'inv-ajuste' && DLG && DLG.type === 'inv') openInvForm('ajuste');
+  else if (a === 'inv-min-save' && DLG && DLG.type === 'inv') guardarMin();
+  else if (a === 'inv-mov-save' && DLG && DLG.type === 'inv-mov') guardarInvMov();
+  else if (a === 'prov-save' && DLG && DLG.type === 'prov') guardarProv();
+  else if (a === 'oc-save' && DLG && DLG.type === 'oc') guardarOC();
+  else if (a === 'oc-bajos' && DLG && DLG.type === 'oc') { invCat().forEach(c => { const k = kardex(c.codigo); if (k && invMin(c.codigo) > 0 && k.qty <= invMin(c.codigo)) ocAdd(c.codigo); }); }
+  else if (a === 'oc-quitar' && DLG && DLG.type === 'oc') { DLG.lineas.splice(+b.dataset.i, 1); $('#oc-l').innerHTML = ocLineasHTML(); }
   else if (a === 'ex-cat' && DLG && DLG.type === 'extra') { DLG.cat = b.dataset.v; renderExtra(); }
   else if (a === 'ex-pick' && DLG && DLG.type === 'extra') { const c = S.catalogo[b.dataset.code]; if (c) { DLG.sel = b.dataset.code; DLG.manual = false; DLG.precio = String(c.precio); DLG.cant = '1'; renderExtra(); } }
   else if (a === 'ex-manual' && DLG && DLG.type === 'extra') { DLG.sel = ''; DLG.manual = true; if (DLG.q.trim() && !DLG.desc) DLG.desc = DLG.q.trim(); renderExtra(); }
