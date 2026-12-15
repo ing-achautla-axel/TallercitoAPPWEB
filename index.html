@@ -811,7 +811,7 @@ const DEFAULT_SERVICES = [
 ];
 const brandClass = m => { const k = norm(m); const f = BRANDS.find(b => norm(b) === k); return f ? 'b-' + norm(f) : 'b-otra'; };
 const brandSlug = m => norm(m).replace(/[^a-z0-9]/g, '');
-const LOGOS = new Set(['singer', 'brother', 'yamata', 'yamato', 'liberty', 'hoseki', 'toyama', 'janome', 'juki', 'reach', 'pfaff', 'bernina', 'dinnek', 'zoje']);
+const LOGOS = new Set(['singer', 'brother', 'yamata', 'yamato', 'liberty', 'hoseki', 'toyama', 'janome', 'tokina', 'juki', 'reach', 'pfaff', 'bernina', 'dinnek', 'zoje']);
 const BRAND_ALIAS = { hoseky: 'hoseki' }; /* notas viejas escritas como Hoseky */ /* marcas con archivo en brands/<nombre>.png; agregar aqui el nombre al subir un logo nuevo */
 const dotHTML = m => { const n = String(m || '').trim(), sl = BRAND_ALIAS[brandSlug(n)] || brandSlug(n); if (LOGOS.has(sl)) return '<span class="bl wide" aria-hidden="true"><img src="brands/' + esc(sl) + '.png" alt="" decoding="async"></span>'; return '<span class="bl ' + brandClass(m) + '" aria-hidden="true"><b>' + esc((n[0] || '?').toUpperCase()) + '</b></span>'; };
 document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.closest && t.closest('.bl')) t.remove(); }, true);
