@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es"><head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; font-src 'self'; connect-src 'self' https://xizbovcpjhfopaoratec.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; font-src 'self'; connect-src 'self' https://xizbovcpjhfopaoratec.supabase.co wss://xizbovcpjhfopaoratec.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2D2D2D"><script>try{var l=JSON.parse(localStorage.getItem('tp_look')||'{}'),d=l.modo==='oscuro'||(l.modo!=='claro'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');document.documentElement.setAttribute('data-skin',['moderno','premium'].indexOf(l.skin)>=0?l.skin:'clasico')}catch(e){}</script><title>Tallercito Plus</title>
@@ -923,7 +923,7 @@ const sbRefresh = s => sbFetch('/auth/v1/token?grant_type=refresh_token', { meth
 /* ---- Sesión con token vigente y acceso a Supabase (PostgREST) ---- */
 let renewP = null;
 function renewSession() {
-  if (!renewP) renewP = sbRefresh(SESSION).then(s => { SESSION = Object.assign(SESSION, s); sessSave(SESSION); }).finally(() => { renewP = null; });
+  if (!renewP) renewP = sbRefresh(SESSION).then(s => { SESSION = Object.assign(SESSION, s); sessSave(SESSION); rtToken(); }).finally(() => { renewP = null; });
   return renewP;
 }
 function sesionVencida() { toast('Tu sesión venció. Entra de nuevo.', true); endSession(); }
@@ -1129,9 +1129,9 @@ function syncNow(manual) {
   })();
   return SQ.running;
 }
-const onNet = () => { SQ.online = true; syncNow(); };
+const onNet = () => { SQ.online = true; if (!RT.ok) { RT.rc = 0; rtStart(); } syncNow(); };
 const offNet = () => { SQ.online = false; syncUI(); };
-const onVis = () => { if (!document.hidden) syncNow(); };
+const onVis = () => { if (!document.hidden) { if (!RT.ok) { RT.rc = 0; rtStart(); } syncNow(); } };
 async function sbStart() {
   sbStop();
   SQ.on = true; SQ.gen++; SQ.sigs = {}; SQ.syncing = false; SQ.running = null; SQ.online = navigator.onLine !== false;
@@ -1146,13 +1146,41 @@ async function sbStart() {
     SQ.ops.forEach(o => { if (o.col === 'config') { if (o.op === 'set') S.config = Object.assign({ seeded: true }, o.data); } else if (o.op === 'set') S[o.col][o.id] = o.data; else delete S[o.col][o.id]; });
     Object.keys(S.ready).forEach(k => { S.ready[k] = true; });
   }
-  SQ.timer = setInterval(() => { if (!document.hidden) syncNow(); }, 15000);
+  let tick = 0; SQ.timer = setInterval(() => { tick++; if (!document.hidden && (!RT.ok || tick % 4 === 0)) syncNow(); }, 15000);
+  rtStart();
   window.addEventListener('online', onNet); window.addEventListener('offline', offNet); document.addEventListener('visibilitychange', onVis);
   syncUI(); scheduleRender(); renderFolio(); syncNow();
 }
+/* ============ Tiempo real (Supabase Realtime por WebSocket) ============
+   Cualquier cambio en las tablas de la nube avisa a todos los dispositivos al instante; la app vuelve a leer lo que cambió
+   (lo pendiente de subir sigue mandando). Si el socket se cae, se reconecta solo y mientras tanto sigue la lectura cada 15 s. */
+const RT = { ws: null, ok: false, ref: 0, hb: 0, rc: 0, rt: 0, ev: 0, tablas: ['clientes', 'catalogo', 'notas', 'config', 'gastos', 'ventas_maquinas', 'inventario_mov', 'proveedores', 'ordenes_compra', 'catalogo_costos', 'notas_costos'] };
+function rtSend(o) { try { if (RT.ws && RT.ws.readyState === 1) RT.ws.send(JSON.stringify(Object.assign({ ref: String(++RT.ref) }, o))); } catch (e) { } }
+function rtStart() {
+  rtStop(); if (!SQ.on || typeof WebSocket === 'undefined' || !SESSION || SESSION.modo !== 'supabase') return;
+  RT.gen = (RT.gen || 0) + 1; const g = RT.gen;
+  let ws; try { ws = new WebSocket(SUPABASE.url.replace(/^http/, 'ws').replace(/\/+$/, '') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(SUPABASE.anonKey) + '&vsn=1.0.0'); } catch (e) { return rtRetry(); }
+  RT.ws = ws;
+  ws.onopen = () => {
+    if (g !== RT.gen) return;
+    rtSend({ topic: 'realtime:taller', event: 'phx_join', payload: { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: RT.tablas.map(t => ({ event: '*', schema: 'public', table: t })) }, access_token: SESSION.token } });
+    clearInterval(RT.hb); RT.hb = setInterval(() => rtSend({ topic: 'phoenix', event: 'heartbeat', payload: {} }), 25000);
+  };
+  ws.onmessage = m => {
+    if (g !== RT.gen) return; let d; try { d = JSON.parse(m.data); } catch (e) { return; }
+    if (d.event === 'phx_reply' && d.topic === 'realtime:taller') { RT.ok = d.payload && d.payload.status === 'ok'; RT.rc = RT.ok ? 0 : RT.rc; if (RT.ok) syncSoon(); }
+    else if (d.event === 'postgres_changes') { clearTimeout(RT.ev); RT.ev = setTimeout(() => { if (SQ.on) syncNow(); }, 250); }
+    else if (d.event === 'phx_error' || d.event === 'phx_close') { RT.ok = false; try { ws.close(); } catch (e) { } }
+  };
+  ws.onclose = () => { if (g !== RT.gen) return; RT.ok = false; clearInterval(RT.hb); rtRetry(); };
+  ws.onerror = () => { try { ws.close(); } catch (e) { } };
+}
+function rtRetry() { clearTimeout(RT.rt); if (!SQ.on) return; RT.rt = setTimeout(rtStart, Math.min(30000, 1000 * Math.pow(2, Math.min(RT.rc++, 5)))); }
+function rtStop() { RT.gen = (RT.gen || 0) + 1; RT.ok = false; clearInterval(RT.hb); clearTimeout(RT.rt); clearTimeout(RT.ev); try { if (RT.ws) RT.ws.close(); } catch (e) { } RT.ws = null; }
+const rtToken = () => { if (RT.ok && SESSION) rtSend({ topic: 'realtime:taller', event: 'access_token', payload: { access_token: SESSION.token } }); };
 function sbStop() {
   if (!SQ.on) return;
-  SQ.on = false; clearInterval(SQ.timer); clearTimeout(syncT); clearTimeout(SQ.ct);
+  SQ.on = false; clearInterval(SQ.timer); clearTimeout(syncT); clearTimeout(SQ.ct); rtStop();
   window.removeEventListener('online', onNet); window.removeEventListener('offline', offNet); document.removeEventListener('visibilitychange', onVis);
   $$('[data-sbtn]').forEach(el => { el.hidden = true; });
 }
