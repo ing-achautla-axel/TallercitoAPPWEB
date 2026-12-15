@@ -1777,14 +1777,14 @@ async function openLabel(kind) {
     const n = await asegurarToken(Object.assign({}, PV.n, S.notas[PV.n.id] || {})); PV.n = n; kind = kind || 'nota';
     const U = { cname, fmtDate, money, restoDe, garVence: garVence(n) };
     const r = kind === 'entrega' ? Etiqueta.renderEntrega(n, U) : Etiqueta.render(n, U);
-    LB = { n, kind, blob: await new Promise(res => r.canvas.toBlob(res, 'image/png')), text: r.text, version: r.version };
+    LB = { n, kind, canvas: r.canvas, blob: await new Promise(res => r.canvas.toBlob(res, 'image/png')), text: r.text, version: r.version };
     const url = URL.createObjectURL(LB.blob), rev = n.qrRevocado;
     const body = '<div class="chips" role="group" aria-label="Tipo de etiqueta"><button class="chip' + (kind === 'nota' ? ' on' : '') + '" data-act="label-k" data-v="nota">Nota</button><button class="chip' + (kind === 'entrega' ? ' on' : '') + '" data-act="label-k" data-v="entrega">Entrega y garantía</button></div>' +
       '<img class="pv-img" style="image-rendering:pixelated;border:1px solid var(--line);background:#fff;max-width:340px" alt="Etiqueta de la nota ' + esc(n.folio) + '" src="' + url + '">' +
-      '<p class="pv-tip">Etiqueta de 40 × 30 mm. ' + (kind === 'nota' ? 'El QR guarda el resumen de la nota (se lee sin internet) y el enlace de seguimiento.' : 'El QR abre el seguimiento: estado de la máquina y garantía.') + '</p>' +
+      '<p class="pv-tip">Etiqueta de 40 × 30 mm. ' + (kind === 'nota' ? 'El QR abre la página de seguimiento: estado, nota completa y garantía.' : 'El QR abre el seguimiento: estado de la máquina y garantía.') + '</p>' +
       (rev ? '<p class="hint err">El enlace de seguimiento de esta nota está desactivado.</p>' : '') +
       '<details><summary>Texto del QR</summary><pre style="white-space:pre-wrap;font-size:12px">' + esc(r.text) + '</pre></details>';
-    dlg.innerHTML = pvShell(n, body, '<button class="btn primary" data-act="label-print">' + icon('tag') + 'Imprimir etiqueta</button><button class="btn" data-act="label-dl">' + icon('download') + 'Descargar</button><button class="btn" data-act="label-share">' + icon('chat') + 'Enviar a la app de la impresora</button>' + (isAdmin() ? '<button class="btn" data-act="label-rev">' + (rev ? 'Reactivar enlace' : 'Desactivar enlace') + '</button>' : '') + '<button class="btn" data-act="label-back">Volver a la nota</button>');
+    dlg.innerHTML = pvShell(n, body, ('bluetooth' in navigator ? '<button class="btn primary" data-act="label-bt">' + icon('tag') + 'Imprimir directo (Bluetooth)</button><button class="btn" data-act="label-print">Imprimir con el sistema</button>' : '<button class="btn primary" data-act="label-print">' + icon('tag') + 'Imprimir etiqueta</button>') + '<button class="btn" data-act="label-dl">' + icon('download') + 'Descargar</button><button class="btn" data-act="label-share">' + icon('chat') + 'Enviar a la app de la impresora</button>' + (isAdmin() ? '<button class="btn" data-act="label-rev">' + (rev ? 'Reactivar enlace' : 'Desactivar enlace') + '</button>' : '') + '<button class="btn" data-act="label-back">Volver a la nota</button>');
   } catch (e) { try { console.error(e); } catch (x) { } toast('No se pudo crear la etiqueta.', true); }
 }
 async function labelRevocar() {
@@ -1809,6 +1809,40 @@ function printBlob(blob) {
   };
   rd.readAsDataURL(blob);
 }
+/* ============ Impresión directa por Bluetooth (E3.3, Phomemo M110) ============
+   Usa Web Bluetooth (Chrome en Android o computadora; no existe en iPhone). Funciona sin internet. Se pide elegir la impresora una vez
+   por sesión (el navegador no permite saltarse ese paso). Protocolo de raster de la serie Phomemo; si el modelo no responde, queda "Enviar a la app". */
+const PRN = { dev: null, ch: null, nombre: '' };
+const PRN_SVC = ['0000ff00-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455', '0000ffe0-0000-1000-8000-00805f9b34fb', '000018f0-0000-1000-8000-00805f9b34fb', '0000fee7-0000-1000-8000-00805f9b34fb', '0000ae30-0000-1000-8000-00805f9b34fb', '0000fff0-0000-1000-8000-00805f9b34fb'];
+const prnDens = () => { let d = 0; try { d = +localStorage.getItem('tp_dens'); } catch (e) { } return d >= 1 && d <= 15 ? d : 8; };
+async function prnConectar() {
+  if (!('bluetooth' in navigator)) throw Object.assign(new Error('nobt'), { name: 'NoBluetooth' });
+  if (PRN.dev && PRN.dev.gatt.connected && PRN.ch) return PRN.ch;
+  const dev = PRN.dev || await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: PRN_SVC });
+  dev.addEventListener('gattserverdisconnected', () => { PRN.ch = null; });
+  const srv = await dev.gatt.connect(); let ch = null;
+  for (const sv of await srv.getPrimaryServices()) {
+    for (const c of await sv.getCharacteristics()) { if (c.properties.writeWithoutResponse || c.properties.write) { if (!ch || /ff02|bef8d6c9/.test(c.uuid)) ch = c; } }
+  }
+  if (!ch) { try { dev.gatt.disconnect(); } catch (e) { } throw Object.assign(new Error('nochar'), { name: 'NoWritable' }); }
+  PRN.dev = dev; PRN.ch = ch; PRN.nombre = dev.name || 'impresora'; return ch;
+}
+function prnRaster(canvas) {
+  const w = canvas.width, h = canvas.height, bw = Math.ceil(w / 8), px = canvas.getContext('2d').getImageData(0, 0, w, h).data, out = new Uint8Array(bw * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, lum = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; if (px[i + 3] > 20 && lum < 140) out[y * bw + (x >> 3)] |= 0x80 >> (x & 7); }
+  const head = [0x1b, 0x4e, 0x0d, 0x05, 0x1b, 0x4e, 0x04, prnDens(), 0x1f, 0x11, 0x0a, 0x1d, 0x76, 0x30, 0x00, bw & 255, bw >> 8, h & 255, h >> 8], foot = [0x1f, 0xf0, 0x05, 0x00, 0x1f, 0xf0, 0x03, 0x00];
+  const all = new Uint8Array(head.length + out.length + foot.length); all.set(head, 0); all.set(out, head.length); all.set(foot, head.length + out.length); return all;
+}
+const prnMsg = e => e && e.name === 'NoBluetooth' ? 'Este navegador no tiene Bluetooth. Usa Chrome en Android o en computadora.' : e && e.name === 'NotFoundError' ? null : e && e.name === 'NoWritable' ? 'Esa no parece una impresora de etiquetas. Elige otra.' : e && e.name === 'SecurityError' ? 'El Bluetooth está bloqueado. Actívalo y el permiso de ubicación.' : 'No se pudo conectar. Enciende la impresora, cierra la app de Phomemo y vuelve a intentar.';
+async function prnImprimir(canvas) {
+  try {
+    const ch = await prnConectar(), data = prnRaster(canvas);
+    toast('Imprimiendo en ' + PRN.nombre + '…');
+    for (let i = 0; i < data.length; i += 96) { const part = data.slice(i, i + 96); if (ch.writeValueWithoutResponse) await ch.writeValueWithoutResponse(part); else await ch.writeValue(part); await new Promise(r => setTimeout(r, 12)); }
+    toast('Etiqueta enviada a la impresora.');
+  } catch (e) { try { console.error(e); } catch (x) { } PRN.ch = null; const m = prnMsg(e); if (m) toast(m, true); }
+}
+async function labelPrintBT() { if (LB && LB.canvas) await prnImprimir(LB.canvas); }
 function labelPrint() { if (LB && LB.blob) printBlob(LB.blob); }
 async function labelShare() {
   if (!LB || !LB.blob) return;
@@ -1819,7 +1853,7 @@ async function labelPieza(code) {
   const c = S.catalogo[code]; if (!c) return;
   try {
     const r = Etiqueta.renderPieza({ codigo: code, desc: c.desc, tipo: c.tipo }, { money });
-    const blob = await new Promise(res => r.canvas.toBlob(res, 'image/png')); printBlob(blob);
+    if ('bluetooth' in navigator) { await prnImprimir(r.canvas); return; } const blob = await new Promise(res => r.canvas.toBlob(res, 'image/png')); printBlob(blob);
   } catch (e) { toast('No se pudo crear la etiqueta.', true); }
 }
 /* ============ Lector de códigos (E3.5) ============
@@ -1832,6 +1866,8 @@ function scanFinish() {
   if (!was || txt.replace(/\s/g, '').length < 3) return;
   if (el && el.value !== undefined && el.value !== val) { el.value = val; try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { } }
   if (!SESSION) return;
+  const tk = txt.match(/[?&]t=([A-Za-z0-9_-]{24,64})/), nt = tk && notasList().find(x => x.qrToken === tk[1]);
+  if (nt) { go('notas'); openPreview(nt, false); toast('Nota ' + nt.folio + ' abierta.'); return; }
   const m = txt.match(/N\.?\s*º?\s*(\d{3,6})/i) || txt.trim().match(/^(\d{3,6})$/);
   const folio = m && m[1];
   const n = folio && notasList().find(x => String(x.folio) === folio || String(x.folio).replace(/^0+/, '') === folio.replace(/^0+/, ''));
@@ -2493,10 +2529,10 @@ async function permProbar(k) {
   try {
     if (k === 'notif') await Notification.requestPermission();
     else if (k === 'cam') { const st = await navigator.mediaDevices.getUserMedia({ video: true }); st.getTracks().forEach(x => x.stop()); }
-    else if (k === 'bt') { const d = await navigator.bluetooth.requestDevice({ acceptAllDevices: true }); toast('Bluetooth listo: ' + (d.name || 'dispositivo')); }
+    else if (k === 'bt') { await prnConectar(); toast('Impresora conectada: ' + PRN.nombre); }
     else if (k === 'desc') { await saveBlobFile(new Blob(['Prueba de descarga de El Tallercito'], { type: 'text/plain' }), 'prueba-tallercito.txt', 'text/plain'); }
     else if (k === 'alm') { await navigator.storage.persist(); }
-  } catch (e) { if (e && e.name !== 'NotFoundError' && e.name !== 'AbortError') toast('No se pudo: ' + (e.name === 'NotAllowedError' ? 'el permiso está bloqueado.' : 'este equipo no lo permite.'), true); }
+  } catch (e) { if (k === 'bt') { const m = prnMsg(e); if (m) toast(m, true); } else if (e && e.name !== 'NotFoundError' && e.name !== 'AbortError') toast('No se pudo: ' + (e.name === 'NotAllowedError' ? 'el permiso está bloqueado.' : 'este equipo no lo permite.'), true); }
   renderPermisos();
 }
 
@@ -2744,6 +2780,7 @@ dlg.addEventListener('click', e => {
   else if (a === 'label') openLabel();
   else if (a === 'label-dl') labelDownload();
   else if (a === 'label-print') labelPrint();
+  else if (a === 'label-bt') labelPrintBT();
   else if (a === 'label-share') labelShare();
   else if (a === 'label-k') openLabel(b.dataset.v);
   else if (a === 'label-rev') labelRevocar();

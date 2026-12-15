@@ -26,7 +26,8 @@
   }
   /* Devuelve { text, qr } con el resumen más completo que quepa en un QR de hasta versión 9 (módulos de 4 px o más). */
   function labelQR(n, U) {
-    var k, text, qr;
+    var k, text, qr, lk = linkFor(n);
+    if (lk) { qr = QR.encode(lk, 'M'); return { text: lk, qr: qr }; } /* solo el enlace: la cámara lo abre directo */
     for (k = 4; k >= 0; k--) {
       text = summaryLines(n, k, U).join('\n'); qr = QR.encode(text, 'L');
       if (qr.version <= 9) return { text: text, qr: qr };
