@@ -1,6 +1,9 @@
 Logos de marcas (se muestran en la lista de marcas, en las fichas y en las máquinas del cliente).
 
-Coloca aquí un archivo por marca, en PNG o con fondo transparente, cuadrado o casi cuadrado (mínimo 96 x 96 px):
-  singer.png  brother.png  yamata.png  liberty.png  hoseky.png  toyama.png  janome.png  tokina.png  dinnek.png  zoje.png
-El nombre es la marca en minúsculas, sin espacios ni acentos. Si falta el archivo, la app muestra la inicial de la marca en su color.
-Usa solo logos de empresas con las que el taller tiene relación comercial o con autorización de la marca.
+Logos ya incluidos: singer.png, brother.png (recortados de las hojas de logos; fondo blanco, sin lema).
+
+Para agregar otro: guarda el archivo aquí con el nombre de la marca en minúsculas, sin espacios ni acentos
+(dinnek.png, zoje.png, yamata.png, toyama.png...), horizontal, fondo blanco o transparente, mínimo 300 px de ancho,
+sin el texto "Sewing Machines". Después agrega ese nombre a la lista LOGOS en index.html (busca "const LOGOS").
+Las marcas sin archivo muestran su inicial en su color.
+Usa solo logos oficiales de marcas con las que el taller tiene relación comercial o con autorización.

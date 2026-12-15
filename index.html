@@ -561,6 +561,9 @@ dialog{border-radius:var(--r-sheet)}
 .bl{position:relative;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:6px;flex:none;background:var(--b-otra);color:#fff;font:700 14px/1 var(--f-display);overflow:hidden;vertical-align:middle}
 .bl.b-singer{background:var(--b-singer)}.bl.b-brother{background:var(--b-brother)}.bl.b-yamata{background:var(--b-yamata)}.bl.b-liberty{background:var(--b-liberty)}.bl.b-hoseky{background:var(--b-hoseky)}.bl.b-toyama{background:var(--b-toyama)}.bl.b-janome{background:var(--b-janome)}.bl.b-tokina{background:var(--b-tokina)}
 .bl img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;padding:2px;border:1px solid var(--line);border-radius:6px}
+.bl.wide{width:66px;background:#fff}
+.bl.wide img{padding:2px 4px}
+.mc .bl.wide,.mrow .bl.wide,.chip .bl.wide{width:52px}
 .ac{max-height:min(46vh,300px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 .ac li{-webkit-tap-highlight-color:transparent;user-select:none}
 .ac li:active{background:var(--surface-2)}
@@ -808,7 +811,8 @@ const DEFAULT_SERVICES = [
 ];
 const brandClass = m => { const k = norm(m); const f = BRANDS.find(b => norm(b) === k); return f ? 'b-' + norm(f) : 'b-otra'; };
 const brandSlug = m => norm(m).replace(/[^a-z0-9]/g, '');
-const dotHTML = m => { const n = String(m || '').trim(), sl = brandSlug(n); return '<span class="bl ' + brandClass(m) + '" aria-hidden="true"><b>' + esc((n[0] || '?').toUpperCase()) + '</b>' + (sl ? '<img src="brands/' + esc(sl) + '.png" alt="" loading="lazy" decoding="async">' : '') + '</span>'; };
+const LOGOS = new Set(['singer', 'brother']); /* marcas con archivo en brands/<nombre>.png; agregar aqui el nombre al subir un logo nuevo */
+const dotHTML = m => { const n = String(m || '').trim(), sl = brandSlug(n); if (LOGOS.has(sl)) return '<span class="bl wide" aria-hidden="true"><img src="brands/' + esc(sl) + '.png" alt="" decoding="async"></span>'; return '<span class="bl ' + brandClass(m) + '" aria-hidden="true"><b>' + esc((n[0] || '?').toUpperCase()) + '</b></span>'; };
 document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.closest && t.closest('.bl')) t.remove(); }, true);
 const icon = n => '<svg class="i"><use href="#i-' + n + '"/></svg>';
 
