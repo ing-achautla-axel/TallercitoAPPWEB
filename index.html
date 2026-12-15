@@ -3,7 +3,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; font-src 'self'; connect-src 'self' https://xizbovcpjhfopaoratec.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#2D2D2D"><title>Tallercito Plus</title>
+<meta name="theme-color" content="#2D2D2D"><script>try{var l=JSON.parse(localStorage.getItem('tp_look')||'{}'),d=l.modo==='oscuro'||(l.modo!=='claro'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');document.documentElement.setAttribute('data-skin',['moderno','premium'].indexOf(l.skin)>=0?l.skin:'clasico')}catch(e){}</script><title>Tallercito Plus</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -487,6 +487,43 @@ body{font-style:italic}
 .plate{padding:4px 9px;border-radius:12px}
 .plate img{height:38px}
 
+
+/* ---------- Apariencia: tres diseños (data-skin) × modo claro/oscuro (data-theme). El modo se resuelve en JS y siempre queda escrito en <html>. ---------- */
+:root[data-skin="moderno"]{--r:16px;--f-display:"Cabin","Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;--shadow:0 1px 1px rgba(24,33,44,.04),0 6px 20px rgba(24,33,44,.07)}
+:root[data-skin="moderno"][data-theme="light"]{--bg:#EDF0F4;--surface:#FFFFFF;--surface-2:#F4F6F9;--fg:#17202B;--muted:#4B5A6B;--faint:#7C8997;--line:#DAE0E7;--head:#212E3D;--navy:#212E3D;--brand:#CF312C;--brand-soft:#FBE8E7;--gold:#5D7085;--gold-ink:#2E3D4E;--gold-soft:#E5EAF0;--st-ent-bg:#212E3D;--folio:#CF312C;--grid:#E3E8EE;--axis:#C9D1DA}
+:root[data-skin="moderno"][data-theme="dark"]{--bg:#0E1319;--surface:#171F29;--surface-2:#1E2935;--fg:#E7ECF2;--muted:#A8B3C0;--faint:#7B8795;--line:#2A3645;--head:#131A22;--navy:#0B1015;--brand:#FF6B5E;--brand-soft:#37211F;--gold:#8EA2B7;--gold-ink:#C3D0DD;--gold-soft:#232F3C;--st-ent-bg:#33414F;--folio:#FF6B5E;--grid:#232D39;--axis:#3A4756;--shadow:0 1px 1px rgba(0,0,0,.35),0 8px 22px rgba(0,0,0,.35)}
+:root[data-skin="moderno"] .h-page,:root[data-skin="moderno"] .h-sec,:root[data-skin="moderno"] .kpi b{text-transform:none;letter-spacing:-.01em}
+:root[data-skin="moderno"] .top .brand-name{font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;letter-spacing:.02em;font-size:21px}
+:root[data-skin="moderno"] .card{border-color:transparent}
+:root[data-skin="moderno"][data-theme="dark"] .card{border-color:var(--line)}
+:root[data-skin="moderno"] .btn.primary,:root[data-skin="moderno"] .chip.on,:root[data-skin="moderno"] .seg button[aria-pressed="true"]{background:var(--head);border-color:var(--head);color:#fff}
+:root[data-skin="moderno"][data-theme="dark"] .btn.primary,:root[data-skin="moderno"][data-theme="dark"] .chip.on,:root[data-skin="moderno"][data-theme="dark"] .seg button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#1A0A08}
+:root[data-skin="moderno"] .tab[aria-current="page"]{background:var(--gold-soft);color:var(--head)}
+:root[data-skin="moderno"][data-theme="dark"] .tab[aria-current="page"]{color:var(--brand);background:var(--brand-soft)}
+
+:root[data-skin="premium"]{--r:12px;--f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif}
+:root[data-skin="premium"][data-theme="dark"]{--bg:#0D0F11;--surface:#16181B;--surface-2:#1D2024;--fg:#F0EDE8;--muted:#B1ACA4;--faint:#857F77;--line:#2A2D31;--head:#08090A;--navy:#08090A;--brand:#FF3B31;--brand-ink:#FFFFFF;--brand-soft:#3A1613;--gold:#C9A55C;--gold-ink:#E5CC8F;--gold-soft:#2A2418;--st-ent-bg:#3A3427;--st-ent-fg:#F2DFA9;--folio:#E5CC8F;--chart-1:#FF3B31;--grid:#23262A;--axis:#3A3E43;--shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 26px rgba(0,0,0,.5)}
+:root[data-skin="premium"][data-theme="light"]{--bg:#F2EFE9;--surface:#FFFFFF;--surface-2:#F7F4EE;--fg:#16171A;--muted:#58554F;--faint:#8A857C;--line:#E0DACE;--head:#101214;--navy:#101214;--brand:#D5291F;--brand-soft:#FBE7E4;--gold:#97782B;--gold-ink:#6C531A;--gold-soft:#F3EAD2;--st-ent-bg:#101214;--folio:#B8271D;--shadow:0 1px 2px rgba(22,23,26,.06),0 10px 26px rgba(22,23,26,.08)}
+:root[data-skin="premium"] .top{border-bottom:1px solid var(--gold)}
+:root[data-skin="premium"] .card{border-top:2px solid var(--gold-soft)}
+:root[data-skin="premium"][data-theme="dark"] .card{border-top-color:#3A3427}
+:root[data-skin="premium"] .btn.primary{background:linear-gradient(180deg,var(--brand),color-mix(in srgb,var(--brand) 82%,#000));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 2px 8px rgba(213,41,31,.28)}
+:root[data-skin="premium"] .tab[aria-current="page"]{box-shadow:inset 0 2px 0 var(--gold);border-radius:0 0 12px 12px}
+:root[data-skin="premium"] .badge-folio{border:1px solid var(--gold)}
+:root[data-skin="premium"] .h-page{letter-spacing:.05em}
+
+.top .ghost-w[data-act="look"]{display:none}.look-in{display:inline-flex}
+@media (min-width:431px){.top .ghost-w[data-act="look"]{display:inline-flex}.look-in{display:none}}
+/* Selector de apariencia */
+.look-opts{display:grid;gap:10px}
+.look-opt{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:center;text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:var(--r);padding:10px}
+.look-opt[aria-pressed="true"]{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand) inset}
+.look-opt b{display:block;font:700 17px var(--f-display);letter-spacing:.02em}
+.look-opt span.d{color:var(--muted);font-size:13px}
+.look-sw{display:grid;grid-template-rows:14px 1fr;height:56px;border-radius:9px;overflow:hidden;border:1px solid rgba(128,128,128,.35)}
+.look-sw i{display:block}
+.look-sw div{display:flex;gap:4px;padding:6px}
+.look-sw div i{flex:1;border-radius:3px}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <symbol id="i-nota" viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></symbol>
@@ -494,6 +531,7 @@ body{font-style:italic}
   <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></symbol>
   <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.4c2.3.7 3.5 2.6 3.5 5.6"/></symbol>
   <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M8 16v-5M12 16V7M16 16v-8"/></symbol>
+  <symbol id="i-look" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
@@ -560,7 +598,7 @@ body{font-style:italic}
     <span class="pill local" data-sync><i></i><span>Este dispositivo</span></span>
     <button class="nav-b only-admin" data-act="taller"><svg class="i"><use href="#i-gear"/></svg>Configuración</button>
     <button class="nav-b" data-act="permisos"><svg class="i"><use href="#i-check"/></svg>Permisos del equipo</button>
-    <button class="nav-b" data-act="logout"><svg class="i"><use href="#i-logout"/></svg>Cerrar sesión</button>
+    <button class="nav-b" data-act="look"><svg class="i"><use href="#i-look"/></svg>Apariencia</button><button class="nav-b" data-act="logout"><svg class="i"><use href="#i-logout"/></svg>Cerrar sesión</button>
   </aside>
 
   <div class="top-wrap" style="display:contents">
@@ -570,7 +608,7 @@ body{font-style:italic}
         <div class="brand-wrap"><span class="brand-name">El Tallercito</span><span class="who-line" data-act="permisos" role="button" tabindex="0" title="Permisos del equipo"><i class="sdot local" data-sdot></i><span data-who-line></span></span></div>
         <button class="sync-btn" data-act="sync" data-sbtn hidden aria-label="Sincronizar"><span>S</span><b class="badge" data-pend hidden></b></button>
         <button class="ghost-w only-admin" data-act="taller" aria-label="Configuración"><svg class="i"><use href="#i-gear"/></svg></button>
-        <button class="ghost-w" data-act="logout" aria-label="Cerrar sesión"><svg class="i"><use href="#i-logout"/></svg></button>
+        <button class="ghost-w" data-act="look" aria-label="Apariencia"><svg class="i"><use href="#i-look"/></svg></button><button class="ghost-w" data-act="logout" aria-label="Cerrar sesión"><svg class="i"><use href="#i-logout"/></svg></button>
       </div>
     </header>
 
@@ -628,7 +666,7 @@ body{font-style:italic}
 
         <!-- ESTADÍSTICAS -->
         <section class="view" id="v-taller" aria-label="Taller" hidden>
-          <div class="page-head"><h1 class="h-page">Taller</h1></div>
+          <div class="page-head"><h1 class="h-page">Taller</h1><button class="btn sm look-in" data-act="look"><svg class="i"><use href="#i-look"/></svg>Apariencia</button></div>
           <div class="seg" role="group" aria-label="Sección del taller" id="tl-tabs"></div>
           <div id="tl-body" class="view"></div>
         </section>
@@ -2836,6 +2874,23 @@ async function recibirOC(id) {
   await put('ordenes_compra', id, Object.assign({}, o, { estado: 'recibida', recibidaEn: todayISO() }));
   toast(sin ? 'Recibida. ' + sin + ' artículo(s) sin conteo inicial no se sumaron: cuéntalos primero.' : 'Mercancía recibida y sumada a existencias.', !!sin); renderInv();
 }
+/* ============ Apariencia: modo (automático, claro, oscuro) y diseño (clásico, moderno, premium). Se guarda en este dispositivo. ============ */
+const LOOK_KEY = 'tp_look';
+const LOOKS = [['clasico', 'Clásico', 'El diseño de siempre: rojo taller, tarjetas claras.', ['#2D2D2D', '#F4F2EF', '#CC3027']], ['moderno', 'Moderno', 'Limpio, azul pizarra, más aire entre tarjetas.', ['#212E3D', '#EDF0F4', '#CF312C']], ['premium', 'Premium', 'Negro industrial con detalles latón y rojo vivo.', ['#08090A', '#16181B', '#C9A55C']]];
+const look = () => { try { const v = JSON.parse(localStorage.getItem(LOOK_KEY) || '{}'); return { modo: ['auto', 'claro', 'oscuro'].includes(v.modo) ? v.modo : 'auto', skin: ['clasico', 'moderno', 'premium'].includes(v.skin) ? v.skin : 'clasico' }; } catch (e) { return { modo: 'auto', skin: 'clasico' }; } };
+function aplicarLook() {
+  const l = look(), dark = l.modo === 'oscuro' || (l.modo === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches), r = document.documentElement;
+  r.setAttribute('data-theme', dark ? 'dark' : 'light'); r.setAttribute('data-skin', l.skin);
+  const m = document.querySelector('meta[name=theme-color]'); if (m) { const h = getComputedStyle(r).getPropertyValue('--head').trim(); if (h) m.setAttribute('content', h); }
+}
+function guardarLook(c) { const l = Object.assign(look(), c); try { localStorage.setItem(LOOK_KEY, JSON.stringify(l)); } catch (e) { } aplicarLook(); }
+if (window.matchMedia) { try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', aplicarLook); } catch (e) { } }
+aplicarLook();
+function openLook() {
+  const l = look();
+  openDlg('look', dlgShell('Apariencia', '<p class="sub">Cambia cómo se ve la app en este dispositivo. No afecta a los demás.</p><span class="lbl" style="margin-top:10px;display:block">Modo</span><div class="seg" style="grid-template-columns:repeat(3,1fr)" role="group" aria-label="Modo">' + [['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro']].map(x => '<button type="button" data-act="look-modo" data-v="' + x[0] + '" aria-pressed="' + (l.modo === x[0]) + '">' + x[1] + '</button>').join('') + '</div>' +
+    '<span class="lbl" style="margin:12px 0 6px;display:block">Diseño</span><div class="look-opts">' + LOOKS.map(o => '<button type="button" class="look-opt" data-act="look-skin" data-v="' + o[0] + '" aria-pressed="' + (l.skin === o[0]) + '"><div class="look-sw"><i style="background:' + o[3][0] + '"></i><div style="background:' + o[3][1] + '"><i style="background:' + o[3][2] + '"></i><i style="background:' + o[3][2] + ';opacity:.35"></i></div></div><div><b>' + o[1] + '</b><span class="d">' + o[2] + '</span></div></button>').join('') + '</div>', '<button class="btn primary" data-act="close">Listo</button>'), {});
+}
 /* ============ Garantías activas (E5.2): arrancan al marcar la nota como entregada ============ */
 const GV = { ver: 'vigentes' };
 const diasA = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 86400000);
@@ -2996,6 +3051,7 @@ document.addEventListener('click', e => {
   else if (a === 'deshacer-ent') { const n = S.notas[id]; if (n) put('notas', id, Object.assign({}, n, { estado: 'proceso', etapa: 'proceso', etapaHist: histAdd(n, 'proceso'), entregadoEn: '', actualizadoEn: Date.now() })); }
   else if (a === 'pagos') openPagos(id);
   else if (a === 'sync') syncNow(true);
+  else if (a === 'look') openLook();
   else if (a === 'logout') { if (SQ.on && SQ.ops.length) confirmBox('Hay ' + SQ.ops.length + ' cambio' + (SQ.ops.length > 1 ? 's' : '') + ' sin sincronizar. Si cierras sesión se conservan en este teléfono y se suben cuando vuelvas a entrar. ¿Cerrar sesión?', 'Cerrar sesión', endSession, 'primary'); else endSession(); }
   else if (a === 'preview-login') startSession({ modo: 'preview', email: 'vista-previa@tallercito.app', nombre: 'Prueba', rol: b.dataset.rol });
   else if (a === 'toggle-pass') { const i = $('#lg-pass'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.innerHTML = icon(show ? 'eyeoff' : 'eye'); b.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña'); }
@@ -3075,6 +3131,8 @@ dlg.addEventListener('click', e => {
   else if (a === 'pv-xlsx') pvExport('xlsx');
   else if (a === 'extra-save' && DLG && DLG.type === 'extra') guardarExtra();
   else if (a === 'gasto-save' && DLG && DLG.type === 'gasto') guardarGasto();
+  else if (a === 'look-modo') { guardarLook({ modo: b.dataset.v }); openLook(); }
+  else if (a === 'look-skin') { guardarLook({ skin: b.dataset.v }); openLook(); }
   else if (a === 'inv-entrada' && DLG && DLG.type === 'inv') openInvForm('entrada');
   else if (a === 'inv-ajuste' && DLG && DLG.type === 'inv') openInvForm('ajuste');
   else if (a === 'inv-min-save' && DLG && DLG.type === 'inv') guardarMin();
