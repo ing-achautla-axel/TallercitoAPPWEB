@@ -1812,7 +1812,8 @@ function printBlob(blob) {
 /* ============ Impresión directa por Bluetooth (E3.3, Phomemo M110) ============
    Usa Web Bluetooth (Chrome en Android o computadora; no existe en iPhone). Funciona sin internet. Se pide elegir la impresora una vez
    por sesión (el navegador no permite saltarse ese paso). Protocolo de raster de la serie Phomemo; si el modelo no responde, queda "Enviar a la app". */
-const PRN = { dev: null, ch: null, nombre: '', info: '' };
+const PRN = { dev: null, ch: null, nombre: '', info: '', rx: [], err: '' };
+const prnPkt = () => { const v = +lsGet('tp_pkt', 20); return [20, 100, 180, 500].includes(v) ? v : 20; };
 const PRN_SVC = ['0000ff00-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455', '0000ffe0-0000-1000-8000-00805f9b34fb', '000018f0-0000-1000-8000-00805f9b34fb', '0000fee7-0000-1000-8000-00805f9b34fb', '0000ae30-0000-1000-8000-00805f9b34fb', '0000fff0-0000-1000-8000-00805f9b34fb', '0000ff10-0000-1000-8000-00805f9b34fb', '0000fe59-0000-1000-8000-00805f9b34fb', '00001800-0000-1000-8000-00805f9b34fb', '0000180a-0000-1000-8000-00805f9b34fb'];
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
@@ -1829,6 +1830,7 @@ async function prnConectar() {
     for (const c of await sv.getCharacteristics()) {
       const pr = Object.keys(c.properties).filter(k => c.properties[k]).join('+'); info.push(sv.uuid.slice(4, 8) + '/' + c.uuid.slice(4, 8) + ':' + pr);
       if (c.properties.writeWithoutResponse || c.properties.write) { if (!ch || /0000ff02|bef8d6c9/.test(c.uuid)) ch = c; }
+      if (c.properties.notify || c.properties.indicate) { try { c.addEventListener('characteristicvaluechanged', ev => { const v = new Uint8Array(ev.target.value.buffer), h = Array.from(v).map(x => x.toString(16).padStart(2, '0')).join(' '); PRN.rx.push(h); if (PRN.rx.length > 8) PRN.rx.shift(); prnInforme(); }); await c.startNotifications(); info.push('(avisos activados en ' + c.uuid.slice(4, 8) + ')'); } catch (e) { info.push('(avisos fallaron en ' + c.uuid.slice(4, 8) + ')'); } }
     }
   }
   PRN.info = info.join(' · ');
@@ -1847,22 +1849,29 @@ function prnRaster(canvas, modo, dens) {
   const all = new Uint8Array(head.length + out.length + foot.length); all.set(head, 0); all.set(out, head.length); all.set(foot, head.length + out.length); return all;
 }
 const prnMsg = e => e && e.name === 'NoBluetooth' ? 'Este navegador no tiene Bluetooth. Usa Chrome en Android o en computadora.' : e && e.name === 'NotFoundError' ? null : e && e.name === 'NoWritable' ? 'Esa no parece una impresora de etiquetas. Elige otra.' : e && e.name === 'SecurityError' ? 'El Bluetooth está bloqueado. Actívalo y el permiso de ubicación.' : 'No se pudo conectar. Enciende la impresora, cierra la app de Phomemo y vuelve a intentar.';
-async function prnImprimir(canvas) {
-  try {
-    const ch = await prnConectar(), data = prnRaster(canvas, prnModo(), prnDens()), conResp = !!ch.properties.write;
-    toast('Imprimiendo en ' + PRN.nombre + '…');
-    for (let i = 0; i < data.length; i += 100) {
-      const part = data.slice(i, i + 100);
-      if (conResp && ch.writeValueWithResponse) await ch.writeValueWithResponse(part); else if (ch.writeValueWithoutResponse) await ch.writeValueWithoutResponse(part); else await ch.writeValue(part);
-      await new Promise(r => setTimeout(r, conResp ? 8 : 25));
-    }
-    toast('Enviado (' + data.length + ' bytes). Si no sale nada, abre «Si no imprime» y prueba otro modo.');
-    const d = document.getElementById('prn-info'); if (d) d.textContent = 'Conectada: ' + PRN.nombre + ' · ' + PRN.info + ' · modo ' + prnModo() + ' · densidad ' + prnDens() + ' · ' + (conResp ? 'con respuesta' : 'sin respuesta');
-  } catch (e) { try { console.error(e); } catch (x) { } PRN.ch = null; const m = prnMsg(e); if (m) toast(m, true); }
+function prnInforme() {
+  const d = document.getElementById('prn-info'); if (!d) return;
+  d.textContent = PRN.nombre ? ['Impresora: ' + PRN.nombre, 'Servicios: ' + PRN.info, 'Modo ' + prnModo() + ' · intensidad ' + prnDens() + ' · paquete ' + prnPkt() + ' bytes', 'Respuestas de la impresora: ' + (PRN.rx.length ? PRN.rx.join(' | ') : 'ninguna'), PRN.err ? 'Error: ' + PRN.err : 'Sin errores al enviar.'].join('\n') : 'Sin conectar todavía.' + (PRN.err ? '\nError: ' + PRN.err : '');
 }
-document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.prn) lsSet(t.dataset.prn === 'modo' ? 'tp_modo' : 'tp_dens', t.value); });
+async function prnImprimir(canvas) {
+  PRN.err = ''; PRN.rx = [];
+  try {
+    const ch = await prnConectar(), data = prnRaster(canvas, prnModo(), prnDens()), conResp = !!ch.properties.write, n = prnPkt();
+    toast('Imprimiendo en ' + PRN.nombre + '…'); prnInforme();
+    for (let i = 0; i < data.length; i += n) {
+      const part = data.slice(i, i + n);
+      if (conResp && ch.writeValueWithResponse) await ch.writeValueWithResponse(part); else if (ch.writeValueWithoutResponse) await ch.writeValueWithoutResponse(part); else await ch.writeValue(part);
+      await new Promise(r => setTimeout(r, conResp ? 4 : 18));
+    }
+    await new Promise(r => setTimeout(r, 800));
+    toast('Enviado (' + data.length + ' bytes). Si no sale nada, abre «Si no imprime».');
+  } catch (e) { try { console.error(e); } catch (x) { } PRN.ch = null; PRN.err = (e && e.name || 'Error') + ': ' + (e && e.message || ''); const m = prnMsg(e); if (m) toast(m, true); }
+  prnInforme();
+}
+document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.prn) lsSet({ modo: 'tp_modo', dens: 'tp_dens', pkt: 'tp_pkt' }[t.dataset.prn], t.value); });
 const prnAyudaHTML = () => '<details><summary>Si no imprime</summary><div class="field"><label for="prn-m">Lenguaje de la impresora</label><select id="prn-m" data-prn="modo">' + PRN_MODOS.map(m => '<option value="' + m[0] + '"' + (prnModo() === m[0] ? ' selected' : '') + '>' + esc(m[1]) + '</option>').join('') + '</select></div>' +
   '<div class="field"><label for="prn-d">Intensidad (1 clara – 15 oscura)</label><select id="prn-d" data-prn="dens">' + Array.from({ length: 15 }, (_, i) => '<option' + (prnDens() === i + 1 ? ' selected' : '') + '>' + (i + 1) + '</option>').join('') + '</select></div>' +
+  '<div class="field"><label for="prn-p">Tamaño de paquete (si falla, usa 20)</label><select id="prn-p" data-prn="pkt">' + [20, 100, 180, 500].map(v => '<option' + (prnPkt() === v ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div>' +
   '<p class="sub">Prueba un modo, toca «Imprimir directo» y mira si sale. Después de intentar, aquí aparece el informe de la impresora:</p><pre id="prn-info" style="white-space:pre-wrap;font-size:12px">Sin conectar todavía.</pre></details>';
 async function labelPrintBT() { if (LB && LB.canvas) await prnImprimir(LB.canvas); }
 function labelPrint() { if (LB && LB.blob) printBlob(LB.blob); }
