@@ -867,6 +867,9 @@ const SB_T = {
   gastos: { t: 'gastos', key: 'id', sig: 'actualizado_en',
     from: r => ({ fecha: r.fecha, concepto: r.concepto, categoria: r.categoria || 'Otro', monto: +r.monto || 0, metodo: r.metodo || 'efectivo', anulado: !!r.anulado, creadoEn: iso0(r.creado_en), actualizadoEn: iso0(r.actualizado_en) }),
     to: (id, d) => ({ id, fecha: d.fecha, concepto: String(d.concepto || '').slice(0, 120), categoria: String(d.categoria || 'Otro').slice(0, 40), monto: Math.max(0, num(d.monto)), metodo: ['efectivo', 'transferencia', 'tarjeta'].includes(d.metodo) ? d.metodo : 'efectivo', anulado: !!d.anulado, actualizado_en: new Date().toISOString() }) },
+  ventas_maquinas: { t: 'ventas_maquinas', key: 'id', sig: 'actualizado_en',
+    from: r => ({ fecha: r.fecha, clienteNombre: r.cliente_nombre, telefono: r.telefono || '', maquina: r.maquina, precio: +r.precio || 0, enganche: +r.enganche || 0, numPagos: +r.num_pagos || 1, periodicidad: r.periodicidad || 'semanal', primerPago: r.primer_pago, pagos: Array.isArray(r.pagos) ? r.pagos : [], estado: r.estado || 'activa' }),
+    to: (id, d) => ({ id, fecha: d.fecha, cliente_nombre: String(d.clienteNombre || '').slice(0, 80), telefono: String(d.telefono || '').slice(0, 30) || null, maquina: String(d.maquina || '').slice(0, 120), precio: num(d.precio), enganche: Math.max(0, num(d.enganche)), num_pagos: Math.max(1, Math.min(104, parseInt(d.numPagos, 10) || 1)), periodicidad: ['semanal', 'quincenal', 'mensual'].includes(d.periodicidad) ? d.periodicidad : 'semanal', primer_pago: d.primerPago, pagos: d.pagos || [], estado: ['activa', 'liquidada', 'cancelada'].includes(d.estado) ? d.estado : 'activa', actualizado_en: new Date().toISOString() }) },
   inventario_mov: { t: 'inventario_mov', key: 'id', sig: 'actualizado_en',
     from: r => ({ fecha: r.fecha, codigo: r.codigo, tipo: r.tipo, cantidad: +r.cantidad || 0, costoUnit: r.costo_unit == null ? null : +r.costo_unit, proveedorId: r.proveedor_id || '', ocId: r.oc_id || '', nota: r.nota || '', creadoEn: iso0(r.creado_en) }),
     to: (id, d) => ({ id, fecha: d.fecha, codigo: d.codigo, tipo: d.tipo, cantidad: num(d.cantidad), costo_unit: d.costoUnit == null || d.costoUnit === '' ? null : Math.max(0, num(d.costoUnit)), proveedor_id: d.proveedorId || null, oc_id: d.ocId || null, nota: String(d.nota || '').slice(0, 200) || null, creado_en: d.creadoEn ? new Date(d.creadoEn).toISOString() : new Date().toISOString(), actualizado_en: new Date().toISOString() }) },
@@ -917,7 +920,7 @@ const KV = (() => {
 const SB_PRIO = { clientes: 0, catalogo: 1, config: 2, notas: 3 };
 const SQ = { on: false, gen: 0, ops: [], folios: [], online: true, running: null, syncing: false, again: false, noBlock: false, timer: 0, ct: 0, sigs: {} };
 const qSave = () => KV.set('cola', SQ.ops);
-function cacheSave() { clearTimeout(SQ.ct); SQ.ct = setTimeout(() => { KV.set('datos', { clientes: S.clientes, catalogo: S.catalogo, notas: S.notas, gastos: isAdmin() ? S.gastos : {}, inventario_mov: isAdmin() ? S.inventario_mov : {}, proveedores: isAdmin() ? S.proveedores : {}, ordenes_compra: isAdmin() ? S.ordenes_compra : {}, config: S.config }); }, 250); }
+function cacheSave() { clearTimeout(SQ.ct); SQ.ct = setTimeout(() => { KV.set('datos', { clientes: S.clientes, catalogo: S.catalogo, notas: S.notas, gastos: isAdmin() ? S.gastos : {}, ventas_maquinas: isAdmin() ? S.ventas_maquinas : {}, inventario_mov: isAdmin() ? S.inventario_mov : {}, proveedores: isAdmin() ? S.proveedores : {}, ordenes_compra: isAdmin() ? S.ordenes_compra : {}, config: S.config }); }, 250); }
 const pendOf = (col, id) => SQ.on && SQ.ops.some(o => o.col === col && o.id === id);
 function sbEnqueue(op, col, id, data) {
   const ex = SQ.ops.find(o => o.col === col && o.id === id);
@@ -1000,7 +1003,7 @@ async function pullCol(col) {
   });
   S[col] = next; S.ready[col] = true; cacheSave(); scheduleRender();
 }
-async function pullAll() { for (const c of ['config', 'clientes', 'catalogo', 'notas', 'gastos', 'inventario_mov', 'proveedores', 'ordenes_compra']) { if (!SQ.on) return; if (ADMIN_COLS.includes(c) && !isAdmin()) { S.ready.gastos = true; continue; } await pullCol(c); } }
+async function pullAll() { for (const c of ['config', 'clientes', 'catalogo', 'notas', 'gastos', 'ventas_maquinas', 'inventario_mov', 'proveedores', 'ordenes_compra']) { if (!SQ.on) return; if (ADMIN_COLS.includes(c) && !isAdmin()) { S.ready.gastos = true; continue; } await pullCol(c); } }
 
 async function topUpFolios(force) {
   if (!canEdit() || SQ.noBlock || (!force && SQ.folios.length > 5)) return;
@@ -1051,7 +1054,7 @@ async function sbStart() {
   if (!SQ.on || gen !== SQ.gen) return;
   SQ.ops = Array.isArray(q) ? q : []; SQ.folios = Array.isArray(f) ? f : [];
   if (d) {
-    S.clientes = d.clientes || {}; S.catalogo = d.catalogo || {}; S.notas = d.notas || {}; S.gastos = isAdmin() ? (d.gastos || {}) : {}; S.inventario_mov = isAdmin() ? (d.inventario_mov || {}) : {}; S.proveedores = isAdmin() ? (d.proveedores || {}) : {}; S.ordenes_compra = isAdmin() ? (d.ordenes_compra || {}) : {}; S.config = Object.assign({ seeded: true }, d.config || {});
+    S.clientes = d.clientes || {}; S.catalogo = d.catalogo || {}; S.notas = d.notas || {}; S.gastos = isAdmin() ? (d.gastos || {}) : {}; S.ventas_maquinas = isAdmin() ? (d.ventas_maquinas || {}) : {}; S.inventario_mov = isAdmin() ? (d.inventario_mov || {}) : {}; S.proveedores = isAdmin() ? (d.proveedores || {}) : {}; S.ordenes_compra = isAdmin() ? (d.ordenes_compra || {}) : {}; S.config = Object.assign({ seeded: true }, d.config || {});
     SQ.ops.forEach(o => { if (o.col === 'config') { if (o.op === 'set') S.config = Object.assign({ seeded: true }, o.data); } else if (o.op === 'set') S[o.col][o.id] = o.data; else delete S[o.col][o.id]; });
     Object.keys(S.ready).forEach(k => { S.ready[k] = true; });
   }
@@ -1141,12 +1144,12 @@ function atendioHTML() {
 }
 
 /* ============ Datos: nube (db) con respaldo local ============ */
-const ADMIN_COLS = ['gastos', 'inventario_mov', 'proveedores', 'ordenes_compra'];
-const S = { clientes: {}, catalogo: {}, notas: {}, gastos: {}, inventario_mov: {}, proveedores: {}, ordenes_compra: {}, config: {}, ready: { clientes: false, catalogo: false, notas: false, gastos: false, inventario_mov: false, proveedores: false, ordenes_compra: false, config: false }, sync: 'local' };
+const ADMIN_COLS = ['gastos', 'ventas_maquinas', 'inventario_mov', 'proveedores', 'ordenes_compra'];
+const S = { clientes: {}, catalogo: {}, notas: {}, gastos: {}, ventas_maquinas: {}, inventario_mov: {}, proveedores: {}, ordenes_compra: {}, config: {}, ready: { clientes: false, catalogo: false, notas: false, gastos: false, ventas_maquinas: false, inventario_mov: false, proveedores: false, ordenes_compra: false, config: false }, sync: 'local' };
 let DBH = null, DL = null, seeding = false, lsWarned = false;
 const LS = 'tp1_';
 function lsLoad() {
-  ['clientes', 'catalogo', 'notas', 'gastos', 'inventario_mov', 'proveedores', 'ordenes_compra', 'config'].forEach(c => {
+  ['clientes', 'catalogo', 'notas', 'gastos', 'ventas_maquinas', 'inventario_mov', 'proveedores', 'ordenes_compra', 'config'].forEach(c => {
     try { const v = JSON.parse(localStorage.getItem(LS + c) || 'null'); if (v) S[c] = v; } catch (e) { }
   });
 }
@@ -2638,8 +2641,8 @@ const nowHM = () => { const d = new Date(); return pad(d.getHours(), 2) + ':' + 
 const vencidaN = n => { const f = String(n.entregaFecha || '').slice(0, 10); if (!f) return false; const t = todayISO(); return f < t || (f === t && n.entregaHora && String(n.entregaHora).slice(0, 5) < nowHM()); };
 const enTaller = () => notasList().filter(n => estOf(n) === 'proceso' && (n.maquinas || []).length).sort((a, b) => String(a.entregaFecha || '9999').localeCompare(String(b.entregaFecha || '9999')) || String(a.folio).localeCompare(String(b.folio)));
 function renderTaller() {
-  $('#tl-tabs').innerHTML = [['prod', 'Producción'], ['gar', 'Garantías'], ['caja', 'Caja']].concat(isAdmin() ? [['inv', 'Inventario'], ['fin', 'Finanzas']] : []).map(t => '<button type="button" data-act="tl-tab" data-v="' + t[0] + '" aria-pressed="' + (TL.tab === t[0]) + '">' + t[1] + '</button>').join('');
-  if (TL.tab === 'gar') renderGar(); else if (TL.tab === 'inv' && isAdmin()) renderInv(); else if (TL.tab === 'fin' && isAdmin()) renderFin(); else if (TL.tab === 'caja') renderCaja(); else renderProd();
+  $('#tl-tabs').innerHTML = [['prod', 'Producción'], ['gar', 'Garantías'], ['caja', 'Caja']].concat(isAdmin() ? [['ven', 'Ventas'], ['inv', 'Inventario'], ['fin', 'Finanzas']] : []).map(t => '<button type="button" data-act="tl-tab" data-v="' + t[0] + '" aria-pressed="' + (TL.tab === t[0]) + '">' + t[1] + '</button>').join('');
+  if (TL.tab === 'gar') renderGar(); else if (TL.tab === 'ven' && isAdmin()) renderVentas(); else if (TL.tab === 'inv' && isAdmin()) renderInv(); else if (TL.tab === 'fin' && isAdmin()) renderFin(); else if (TL.tab === 'caja') renderCaja(); else renderProd();
 }
 function renderProd() {
   const all = enTaller(), ro = !canEdit(), et = etapas().filter(e => e.id !== 'entregado'), nv = all.filter(vencidaN).length;
@@ -2750,6 +2753,68 @@ $('#v-taller').addEventListener('change', e => { const t = e.target; if (t.datas
 $('#v-taller').addEventListener('input', e => { const t = e.target; if (t.dataset.tl === 'contado') { TL.contado = t.value; cajaDif(); } else if (t.dataset.tl === 'fecha') { TL.fecha = t.value; renderCaja(); } });
 $('#v-taller').addEventListener('change', e => { const t = e.target; if (t.dataset.tl === 'etapa') cambiarEtapa(t.dataset.id, t.value); });
 
+/* ============ Venta de máquinas en abonos (E5.3, solo administrador) ============ */
+const VM = { ver: 'activas' };
+const PERIODOS = [['semanal', 'Cada semana', 7], ['quincenal', 'Cada 15 días', 15], ['mensual', 'Cada mes', 0]];
+function vmFechas(v) {
+  const out = [], d0 = parseISO(v.primerPago), per = v.periodicidad;
+  for (let i = 0; i < (+v.numPagos || 0); i++) { const d = new Date(d0); if (per === 'mensual') d.setMonth(d0.getMonth() + i); else d.setDate(d0.getDate() + i * (per === 'quincenal' ? 15 : 7)); out.push(isoOf(d)); }
+  return out;
+}
+function vmCalc(v) {
+  const hoy = todayISO(), fechas = vmFechas(v), cuota = Math.round(((+v.precio - (+v.enganche || 0)) / Math.max(+v.numPagos, 1)) * 100) / 100;
+  const pagado = (+v.enganche || 0) + (v.pagos || []).reduce((a, p) => a + (+p.monto || 0), 0), saldo = Math.round((+v.precio - pagado) * 100) / 100;
+  const vencidas = fechas.filter(f => f <= hoy), debiaPagado = Math.min(+v.precio, (+v.enganche || 0) + cuota * vencidas.length), atraso = Math.max(0, Math.round((debiaPagado - pagado) * 100) / 100);
+  let diasAtraso = 0;
+  if (atraso > 0.5) { const cubiertas = Math.floor(Math.max(0, pagado - (+v.enganche || 0) + 0.01) / Math.max(cuota, 0.01)), primera = fechas[Math.min(cubiertas, fechas.length - 1)]; diasAtraso = Math.max(0, diasA(primera, hoy)); }
+  const prox = fechas.find(f => f > hoy || (f === hoy && saldo > 0)) || '';
+  return { cuota, pagado, saldo, atraso, diasAtraso, prox, fechas };
+}
+function renderVentas() {
+  const L = Object.keys(S.ventas_maquinas).map(id => Object.assign({ id }, S.ventas_maquinas[id])), ver = VM.ver;
+  const act = L.filter(v => v.estado === 'activa'), fin = L.filter(v => v.estado !== 'activa');
+  const calc = act.map(v => ({ v, c: vmCalc(v) })).sort((a, b) => b.c.diasAtraso - a.c.diasAtraso);
+  const atras = calc.filter(x => x.c.atraso > 0.5), porCobrar = calc.reduce((a, x) => a + Math.max(0, x.c.saldo), 0);
+  let h = '<div class="card"><div class="kpis"><div class="kpi"><b class="num">' + esc(money(porCobrar)) + '</b><span>Por cobrar</span></div><div class="kpi"><b class="num">' + atras.length + '</b><span>Con pago atrasado</span></div></div></div>' +
+    '<button class="btn primary" data-act="vm-new">' + icon('plus') + 'Nueva venta en abonos</button>' +
+    '<div class="seg" role="group" aria-label="Ver ventas"><button type="button" data-act="vm-ver" data-v="activas" aria-pressed="' + (ver === 'activas') + '">Activas ' + act.length + '</button><button type="button" data-act="vm-ver" data-v="cerradas" aria-pressed="' + (ver === 'cerradas') + '">Cerradas ' + fin.length + '</button></div>';
+  const card = (v, c) => '<article class="card"><div class="row between"><div><b>' + esc(v.clienteNombre) + '</b><div class="sub">' + esc(v.maquina) + ' · ' + esc(fmtDate(v.fecha)) + '</div></div>' + (v.estado !== 'activa' ? '<span class="stag ' + (v.estado === 'liquidada' ? 'st-ok' : 'st-late') + '">' + (v.estado === 'liquidada' ? 'Liquidada' : 'Cancelada') + '</span>' : c.atraso > 0.5 ? '<span class="stag st-late">Atrasada ' + c.diasAtraso + ' d</span>' : '<span class="stag st-ok">Al corriente</span>') + '</div>' +
+    '<div class="sub" style="margin-top:6px">Precio ' + esc(money(v.precio)) + ' · pagado ' + esc(money(c.pagado)) + ' · <b>saldo ' + esc(money(c.saldo)) + '</b></div>' +
+    '<div class="sub">Cuota ' + esc(money(c.cuota)) + ' (' + esc((PERIODOS.find(p => p[0] === v.periodicidad) || [0, ''])[1].toLowerCase()) + ')' + (v.estado === 'activa' && c.prox ? ' · próximo pago ' + esc(fmtDate(c.prox)) : '') + (c.atraso > 0.5 ? ' · <b>debe ponerse al corriente: ' + esc(money(c.atraso)) + '</b>' : '') + '</div>' +
+    (v.estado === 'activa' ? '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn sm primary" data-act="vm-abono" data-id="' + v.id + '">' + icon('plus') + 'Abono</button>' + (c.atraso > 0.5 && waLink(v.telefono) ? '<a class="btn sm" href="' + esc(waLink(v.telefono) + '?text=' + encodeURIComponent('Hola ' + String(v.clienteNombre).split(' ')[0] + ', le saludamos de El Tallercito. Le recordamos que tiene un pago pendiente de ' + money(c.atraso) + ' de su máquina ' + v.maquina + '. Gracias.')) + '">' + icon('chat') + 'Recordar</a>' : '') + '<button class="btn sm" data-act="vm-cancel" data-id="' + v.id + '">Cancelar venta</button></div>' : '') +
+    ((v.pagos || []).length ? '<details style="margin-top:6px"><summary class="sub">Pagos (' + v.pagos.length + ')</summary>' + v.pagos.slice().reverse().map(p => '<div class="row between sub"><span>' + esc(fmtDate(p.fecha)) + ' · ' + esc(metodoLabel(p.metodo)) + '</span><b class="num">' + esc(money(p.monto)) + '</b></div>').join('') + '</details>' : '') + '</article>';
+  const lista = ver === 'activas' ? calc : fin.map(v => ({ v, c: vmCalc(v) }));
+  h += lista.length ? lista.map(x => card(x.v, x.c)).join('') : '<div class="card"><span class="sub">' + (ver === 'activas' ? 'No hay ventas en abonos activas.' : 'No hay ventas cerradas.') + '</span></div>';
+  $('#tl-body').innerHTML = h;
+}
+function openVenta() {
+  openDlg('venta', dlgShell('Nueva venta en abonos', '<div class="field"><label for="vm-c">Cliente</label><input id="vm-c" data-g="cliente" maxlength="80" autocomplete="off"></div><div class="field"><label for="vm-t">Teléfono (para recordatorios)</label><input id="vm-t" inputmode="tel" data-g="tel" maxlength="30"></div><div class="field"><label for="vm-m">Máquina</label><input id="vm-m" data-g="maquina" maxlength="120" placeholder="Ej. Singer Facilita Ultra, serie…"></div>' +
+    '<div class="head-grid"><div class="field"><label for="vm-p">Precio</label><input id="vm-p" inputmode="decimal" data-g="precio" placeholder="$0"></div><div class="field"><label for="vm-e">Enganche</label><input id="vm-e" inputmode="decimal" data-g="enganche" placeholder="$0"></div></div>' +
+    '<div class="head-grid"><div class="field"><label for="vm-n">Número de pagos</label><input id="vm-n" inputmode="numeric" data-g="n" value="8"></div><div class="field"><label for="vm-r">Frecuencia</label><select id="vm-r" data-g="per">' + PERIODOS.map(p => '<option value="' + p[0] + '">' + p[1] + '</option>').join('') + '</select></div></div>' +
+    '<div class="field"><label for="vm-f">Primer pago</label><input id="vm-f" type="date" data-g="primer"></div><p class="sub" id="vm-res"></p>',
+    '<button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="vm-save">Guardar venta</button>'), { inv: true, cliente: '', tel: '', maquina: '', precio: '', enganche: '', n: '8', per: 'semanal', primer: (() => { const d = new Date(); d.setDate(d.getDate() + 7); return isoOf(d); })() });
+  $('#vm-f').value = DLG.primer;
+}
+async function guardarVenta() {
+  const G = DLG, precio = num(G.precio), eng = num(G.enganche), n = parseInt(G.n, 10);
+  if (!String(G.cliente).trim()) { toast('Escribe el cliente.', true); return; } if (!String(G.maquina).trim()) { toast('Escribe la máquina.', true); return; }
+  if (!(precio > 0)) { toast('Escribe el precio.', true); return; } if (eng < 0 || eng >= precio) { toast('El enganche debe ser menor al precio.', true); return; }
+  if (!(n >= 1 && n <= 104)) { toast('Número de pagos entre 1 y 104.', true); return; } if (!/^\d{4}-\d{2}-\d{2}$/.test(G.primer)) { toast('Elige la fecha del primer pago.', true); return; }
+  closeDlg(); await put('ventas_maquinas', uid('vm'), { fecha: todayISO(), clienteNombre: String(G.cliente).trim(), telefono: String(G.tel).trim(), maquina: String(G.maquina).trim(), precio, enganche: eng, numPagos: n, periodicidad: G.per, primerPago: G.primer, pagos: [], estado: 'activa' });
+  toast('Venta guardada.'); renderVentas();
+}
+function openAbonoVM(id) {
+  const v = S.ventas_maquinas[id]; if (!v) return; const c = vmCalc(v);
+  openDlg('vm-abono', dlgShell('Abono · ' + v.clienteNombre, '<p class="sub">Saldo ' + esc(money(c.saldo)) + (c.atraso > 0.5 ? ' · atrasado ' + esc(money(c.atraso)) : '') + '</p><div class="field"><label for="va-m">Monto</label><input id="va-m" inputmode="decimal" data-g="monto" value="' + esc(Math.min(c.cuota, c.saldo)) + '"></div><div class="field"><label for="va-p">Pagó con</label><select id="va-p" data-g="metodo">' + METODOS.map(m => '<option value="' + m[0] + '">' + esc(m[1]) + '</option>').join('') + '</select></div><p class="sub">Los abonos no se borran.</p>',
+    '<button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="vm-abono-save">Guardar abono</button>'), { inv: true, id, monto: String(Math.min(c.cuota, c.saldo)), metodo: 'efectivo' });
+}
+async function guardarAbonoVM() {
+  const v = S.ventas_maquinas[DLG.id], m = num(DLG.monto); if (!v) return; const c = vmCalc(v);
+  if (!(m > 0)) { toast('Escribe el monto.', true); return; } if (m > c.saldo + 0.001) { toast('El abono es mayor al saldo (' + money(c.saldo) + ').', true); return; }
+  const id = DLG.id, metodo = DLG.metodo; closeDlg();
+  const pagos = (v.pagos || []).concat([{ id: uid('p'), fecha: todayISO(), monto: m, metodo }]), nv = Object.assign({}, v, { pagos }), liq = vmCalc(nv).saldo <= 0.001;
+  await put('ventas_maquinas', id, Object.assign(nv, liq ? { estado: 'liquidada' } : {})); toast(liq ? 'Venta liquidada.' : 'Abono guardado.'); renderVentas();
+}
 /* ============ Inventario (Fase 6, solo administrador) ============
    Existencias = último conteo + entradas + ajustes − lo vendido en notas entregadas después del conteo (sin captura doble).
    Costo promedio ponderado. Los movimientos solo se agregan. */
@@ -3018,6 +3083,10 @@ document.addEventListener('click', e => {
   else if (a === 'tl-wa') avisoWA(id);
   else if (a === 'gar-ver') { GV.ver = b.dataset.v; renderGar(); }
   else if (a === 'fin-add') openGasto();
+  else if (a === 'vm-new') openVenta();
+  else if (a === 'vm-ver') { VM.ver = b.dataset.v; renderVentas(); }
+  else if (a === 'vm-abono') openAbonoVM(id);
+  else if (a === 'vm-cancel') confirmBox('¿Cancelar esta venta? Queda registrada como cancelada y deja de cobrarse.', 'Cancelar venta', async () => { const v = S.ventas_maquinas[id]; if (v) { await put('ventas_maquinas', id, Object.assign({}, v, { estado: 'cancelada' })); renderVentas(); } });
   else if (a === 'inv-v') { INV.v = b.dataset.v; renderInv(); }
   else if (a === 'inv-item') openInvItem(id);
   else if (a === 'inv-conteo-save') guardarConteo();
@@ -3133,6 +3202,8 @@ dlg.addEventListener('click', e => {
   else if (a === 'gasto-save' && DLG && DLG.type === 'gasto') guardarGasto();
   else if (a === 'look-modo') { guardarLook({ modo: b.dataset.v }); openLook(); }
   else if (a === 'look-skin') { guardarLook({ skin: b.dataset.v }); openLook(); }
+  else if (a === 'vm-save' && DLG && DLG.type === 'venta') guardarVenta();
+  else if (a === 'vm-abono-save' && DLG && DLG.type === 'vm-abono') guardarAbonoVM();
   else if (a === 'inv-entrada' && DLG && DLG.type === 'inv') openInvForm('entrada');
   else if (a === 'inv-ajuste' && DLG && DLG.type === 'inv') openInvForm('ajuste');
   else if (a === 'inv-min-save' && DLG && DLG.type === 'inv') guardarMin();
