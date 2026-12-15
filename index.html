@@ -641,7 +641,70 @@ dialog{border-radius:var(--r-sheet)}
   .sync-btn:not(.busy):active{transform:rotate(90deg)}
   @media (hover:hover){.ph:hover,.hc:hover,.card.clic:hover{box-shadow:0 10px 24px -14px rgba(0,0,0,.35)}}
 }
-</style></head><body>
+</style><style id="motion">
+/* ===== Capa de movimiento (respeta «reducir movimiento» del sistema) ===== */
+:root{--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1)}
+.tabbar-in{position:relative}
+.tab-ind{position:absolute;top:0;left:0;height:3px;width:20px;border-radius:0 0 4px 4px;background:var(--brand);pointer-events:none;opacity:0;box-shadow:0 2px 10px color-mix(in srgb,var(--brand) 60%,transparent)}
+.top.sombra{box-shadow:0 6px 18px rgba(0,0,0,.28)}
+.rip{position:absolute;border-radius:50%;pointer-events:none;background:currentColor;opacity:.22;transform:scale(0)}
+.btn,.tab,.chip,.nav-b,.seg button{position:relative;overflow:hidden}.icon-btn{position:relative}.hero>*{position:relative;z-index:1}
+html,body{overflow-x:clip}
+@media (prefers-reduced-motion:no-preference){
+  .btn,.chip,.tab,.nav-b,.icon-btn,.seg button{transition:transform .18s var(--spring),background-color .25s,border-color .25s,color .25s,box-shadow .25s,filter .25s}
+  .btn:active,.chip:active,.tab:active,.nav-b:active,.icon-btn:active{transform:scale(.94)}
+  .btn.primary{background-image:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.22) 50%,transparent 65%);background-size:250% 100%;background-position:120% 0}
+  .btn.primary:hover{background-position:-20% 0;transition:background-position .7s var(--ease),transform .18s var(--spring),filter .25s;box-shadow:0 8px 20px -6px color-mix(in srgb,var(--brand) 65%,transparent);transform:translateY(-1px)}
+  .btn.primary:active{transform:scale(.95)}
+  .rip{animation:rip .6s var(--ease) forwards}
+  @keyframes rip{to{transform:scale(1);opacity:0}}
+  .tab .i{transition:transform .35s var(--spring)}
+  .tab[aria-current="page"] .i{animation:pop .45s var(--spring)}
+  @keyframes pop{0%{transform:scale(.7) translateY(3px)}60%{transform:scale(1.22) translateY(-3px)}100%{transform:none}}
+  .tab-ind{transition:transform .38s var(--spring),width .38s var(--spring),opacity .2s}
+  .pcard,.crow,.card.lift{transition:transform .25s var(--ease),box-shadow .25s,border-color .25s}
+  .pcard:hover,.crow:hover{transform:translateY(-3px);box-shadow:0 12px 26px -12px rgba(0,0,0,.35)}
+  .pcard:active,.crow:active{transform:scale(.985)}
+  /* entrada de cada módulo: sentido según hacia dónde te mueves */
+  .view.enter-r{animation:vr .42s var(--ease) both}
+  .view.enter-l{animation:vl .42s var(--ease) both}
+  @keyframes vr{from{opacity:0;transform:translateX(34px)}to{opacity:1;transform:none}}
+  @keyframes vl{from{opacity:0;transform:translateX(-34px)}to{opacity:1;transform:none}}
+  .view.enter-r>*,.view.enter-l>*,.view.enter-r #p-list>*,.view.enter-l #p-list>*{animation:rise .5s var(--ease) both}
+  .view.enter-r>*:nth-child(2),.view.enter-l>*:nth-child(2){animation-delay:.04s}
+  .view.enter-r>*:nth-child(3),.view.enter-l>*:nth-child(3){animation-delay:.08s}
+  .view.enter-r>*:nth-child(4),.view.enter-l>*:nth-child(4){animation-delay:.12s}
+  .view.enter-r>*:nth-child(5),.view.enter-l>*:nth-child(5){animation-delay:.16s}
+  .view.enter-r>*:nth-child(n+6),.view.enter-l>*:nth-child(n+6){animation-delay:.2s}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  .page-head .h-page{position:relative;display:inline-block}
+  .view.enter-r .h-page::after,.view.enter-l .h-page::after{content:"";position:absolute;left:0;bottom:-5px;height:3px;border-radius:3px;background:var(--brand);animation:sub .7s .15s var(--ease) both}
+  @keyframes sub{from{width:0}to{width:46px}}
+  /* hojas y avisos */
+  dialog[open]{animation:sheet .38s var(--ease)}
+  dialog[open]::backdrop{animation:fade .3s both;backdrop-filter:blur(3px)}
+  @keyframes sheet{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  @media (min-width:700px){dialog[open]{animation:pop2 .32s var(--spring)}@keyframes pop2{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}}
+  .toast{animation:toast .45s var(--spring) both}
+  @keyframes toast{from{opacity:0;transform:translate(-50%,24px) scale(.9)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+  .dlnote{animation:rise .4s var(--spring) both}
+  /* cifras y detalles */
+  .hero{position:relative;overflow:hidden}
+  .hero::after{content:"";position:absolute;inset:-40% -20% auto auto;width:260px;height:260px;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--brand) 55%,transparent),transparent);opacity:.35;animation:glow 7s ease-in-out infinite alternate;pointer-events:none}
+  @keyframes glow{to{transform:translate(-30px,20px) scale(1.15);opacity:.5}}
+  .kpi{transition:transform .25s var(--ease),border-color .25s}.kpi:hover{transform:translateY(-2px);border-color:var(--brand)}
+  .chip.on,.seg button[aria-pressed="true"]{animation:pop .4s var(--spring)}
+  .bl{transition:transform .3s var(--spring)}.pcard:hover .bl,.crow:hover .bl{transform:scale(1.06) rotate(-1.5deg)}
+  .sync-dot.on,[data-sbtn] .badge{animation:pulse 2.4s ease-in-out infinite}
+  @keyframes pulse{50%{transform:scale(1.15)}}
+  .skel{background:linear-gradient(100deg,var(--line) 30%,var(--surface) 50%,var(--line) 70%);background-size:300% 100%;animation:shim 1.3s linear infinite;border-radius:10px;min-height:56px}
+  @keyframes shim{to{background-position:-300% 0}}
+  html{scroll-behavior:smooth}
+}
+@media (prefers-reduced-motion:reduce){.rip{display:none}}
+</style>
+</head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <symbol id="i-nota" viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></symbol>
   <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></symbol>
@@ -1447,6 +1510,7 @@ window.addEventListener('popstate', e => {
 });
 try { history.replaceState({ v: 'notas', n: 'nueva', d: 0 }, ''); } catch (e) { }
 function go(v, fromPop) {
+  const prevV = VIEW;
   if (v === 'stats' && !isAdmin()) v = 'notas';
   if (!fromPop && v !== VIEW) hNavAfter = true;
   try { const o = ['notas', 'precios', 'clientes', 'taller', 'stats'], d = o.indexOf(v) - o.indexOf(VIEW); document.documentElement.style.setProperty('--dx', (d > 0 ? 36 : d < 0 ? -36 : 0) + 'px'); if (v !== VIEW && navigator.vibrate && !fromPop) navigator.vibrate(8); } catch (e) { }
@@ -1457,6 +1521,7 @@ function go(v, fromPop) {
   $$('[data-nav]').forEach(b => { if (b.dataset.nav === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   renderActive();
   window.scrollTo({ top: 0 });
+  if (typeof motionView === 'function') motionView(prevV, v);
 }
 function setNTab(t, fromPop) {
   const cambia = !fromPop && t !== NTAB;
@@ -3583,5 +3648,49 @@ init();
     if (i >= 0 && j >= 0 && j < o.length) go(o[j]);
   }, { passive: true });
 })();
+/* ============ Movimiento: entrada de módulos, indicador de la barra, ondas, cifras animadas ============ */
+function reduceMov() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+var ORD_V = ['notas', 'precios', 'clientes', 'taller', 'stats'];
+function motionView(prev, v) {
+  moveInd();
+  if (reduceMov() || prev === v) return;
+  const el = document.getElementById('v-' + v); if (!el) return;
+  const cls = ORD_V.indexOf(v) >= ORD_V.indexOf(prev) ? 'enter-r' : 'enter-l';
+  el.classList.remove('enter-r', 'enter-l'); void el.offsetWidth; el.classList.add(cls);
+  clearTimeout(el._mt); el._mt = setTimeout(() => el.classList.remove('enter-r', 'enter-l'), 900);
+  try { if (navigator.vibrate) navigator.vibrate(6); } catch (e) { }
+}
+function moveInd() {
+  const row = document.querySelector('.tabbar-in'); if (!row) return;
+  let ind = row.querySelector('.tab-ind'); if (!ind) { ind = document.createElement('i'); ind.className = 'tab-ind'; row.appendChild(ind); }
+  const t = row.querySelector('.tab[aria-current="page"]'); if (!t || !t.offsetWidth) { ind.style.opacity = 0; return; }
+  const w = Math.max(24, t.offsetWidth * .4);
+  ind.style.width = w + 'px'; ind.style.opacity = 1; ind.style.transform = 'translateX(' + (t.offsetLeft + (t.offsetWidth - w) / 2) + 'px)';
+}
+window.addEventListener('resize', moveInd); setTimeout(moveInd, 600); setTimeout(moveInd, 2500);
+/* ondas al tocar */
+document.addEventListener('pointerdown', e => {
+  if (reduceMov()) return;
+  const b = e.target.closest && e.target.closest('.btn,.tab,.chip,.nav-b,.icon-btn,.seg button'); if (!b || b.disabled) return;
+  const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height) * 1.6, sp = document.createElement('span'); sp.className = 'rip';
+  sp.style.cssText = 'width:' + d + 'px;height:' + d + 'px;left:' + (e.clientX - r.left - d / 2) + 'px;top:' + (e.clientY - r.top - d / 2) + 'px';
+  b.appendChild(sp); setTimeout(() => sp.remove(), 650);
+  if (b.classList.contains('primary')) { try { if (navigator.vibrate) navigator.vibrate(8); } catch (x) { } }
+}, { passive: true });
+/* sombra del encabezado al bajar */
+window.addEventListener('scroll', () => { const t = document.querySelector('.top'); if (t) t.classList.toggle('sombra', window.scrollY > 6); }, { passive: true });
+/* cifras que cuentan hasta su valor (solo cuando cambian) */
+const CU = {};
+function countUp(el) {
+  const raw = el.textContent, m = raw.match(/^([^\d-]*)(-?[\d,]*\.?\d+)(.*)$/); if (!m || el.children.length) return;
+  const to = parseFloat(m[2].replace(/,/g, '')), dec = (m[2].split('.')[1] || '').length, key = (el.parentElement && el.parentElement.textContent.replace(raw, '')) + '|' + (el.className || '');
+  const from = key in CU ? CU[key] : 0; CU[key] = to;
+  if (from === to || !isFinite(to) || reduceMov()) return;
+  const t0 = performance.now(), dur = 750, fmt = n => n.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  const node = el.firstChild; (function f(t) { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); node.nodeValue = m[1] + fmt(from + (to - from) * e) + m[3]; if (k < 1) requestAnimationFrame(f); else node.nodeValue = raw; })(t0);
+}
+let cuT = 0;
+new MutationObserver(() => { clearTimeout(cuT); cuT = setTimeout(() => document.querySelectorAll('.hero b,.kpi b').forEach(countUp), 60); }).observe(document.body, { childList: true, subtree: true });
+
 })();
 </script></body></html>
