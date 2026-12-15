@@ -2622,14 +2622,14 @@ function ajUsuarios() {
       '<div class="row" style="gap:8px;flex-wrap:wrap"><select data-a="rol" data-id="' + esc(u.id) + '" aria-label="Rol de ' + esc(u.nombre) + '"' + (yo ? ' disabled' : '') + '>' + ROL_OPC.map(r => '<option value="' + r[0] + '"' + (u.rol === r[0] ? ' selected' : '') + '>' + r[1] + '</option>').join('') + '</select>' +
       '<button class="btn sm" data-act="aj-clave" data-id="' + esc(u.id) + '">Contraseña nueva</button>' +
       (yo ? '' : '<button class="btn sm' + (u.activo ? ' danger' : '') + '" data-act="aj-activo" data-id="' + esc(u.id) + '" data-v="' + (u.activo ? '0' : '1') + '">' + (u.activo ? 'Desactivar' : 'Reactivar') + '</button>') + '</div>' +
-      (pw ? '<div class="field"><label for="aj-pw">Contraseña nueva (8 caracteres o más)</label><input id="aj-pw" type="password" data-a="pw" autocomplete="new-password" value="' + esc(D.pw.value) + '"></div><div class="row" style="gap:8px"><button class="btn sm primary" data-act="aj-clave-ok">Guardar contraseña</button><button class="btn sm" data-act="aj-clave-no">Cancelar</button></div>' : '') + '</div>';
+      (pw ? '<div class="field"><label for="aj-pw">Contraseña nueva (8 caracteres o más)</label><div class="passwrap"><input id="aj-pw" type="password" data-a="pw" autocomplete="new-password" autocapitalize="none" spellcheck="false" value="' + esc(D.pw.value) + '"><button type="button" class="icon-btn" data-act="toggle-pw" data-t="aj-pw" aria-label="Mostrar contraseña">' + icon('eye') + '</button></div></div><div class="row" style="gap:8px"><button class="btn sm primary" data-act="aj-clave-ok">Guardar contraseña</button><button class="btn sm" data-act="aj-clave-no">Cancelar</button></div>' : '') + '</div>';
   });
   const n = D.nuevo;
   h += '<div class="ajrow"><span class="nm">Nuevo usuario</span>' +
     '<div class="field"><label for="n-us">Usuario (sin espacios; queda como usuario@tallercito.app)</label><input id="n-us" data-a="n-usuario" autocomplete="off" autocapitalize="none" spellcheck="false" value="' + esc(n.usuario) + '"></div>' +
     '<div class="field"><label for="n-nm">Nombre</label><input id="n-nm" data-a="n-nombre" autocomplete="off" value="' + esc(n.nombre) + '"></div>' +
     '<div class="field"><label for="n-rol">Rol</label><select id="n-rol" data-a="n-rol">' + ROL_OPC.map(r => '<option value="' + r[0] + '"' + (n.rol === r[0] ? ' selected' : '') + '>' + r[1] + '</option>').join('') + '</select></div>' +
-    '<div class="field"><label for="n-pw">Contraseña temporal (8 caracteres o más)</label><input id="n-pw" type="password" data-a="n-password" autocomplete="new-password" value="' + esc(n.password) + '"></div>' +
+    '<div class="field"><label for="n-pw">Contraseña temporal (8 caracteres o más)</label><div class="passwrap"><input id="n-pw" type="password" data-a="n-password" autocomplete="new-password" autocapitalize="none" spellcheck="false" value="' + esc(n.password) + '"><button type="button" class="icon-btn" data-act="toggle-pw" data-t="n-pw" aria-label="Mostrar contraseña">' + icon('eye') + '</button></div></div>' +
     '<button class="btn primary" data-act="aj-crear"' + (D.busy ? ' disabled' : '') + '>Crear usuario</button></div>';
   return h;
 }
@@ -3268,6 +3268,7 @@ dlg.addEventListener('click', e => {
   else if (a === 'aj-clave-no' && DLG && DLG.type === 'ajustes') { DLG.pw = null; renderAjustes(); }
   else if (a === 'aj-clave-ok' && DLG && DLG.type === 'ajustes') { const pw = DLG.pw; if (!pw || String(pw.value).length < 8) { toast('La contraseña debe tener 8 caracteres o más.', true); return; } DLG.pw = null; ajLlamar({ accion: 'clave', id: pw.id, password: pw.value }, 'Contraseña cambiada'); }
   else if (a === 'aj-activo' && DLG && DLG.type === 'ajustes') { const id2 = b.dataset.id, on = b.dataset.v === '1', u = (DLG.us || []).find(x => x.id === id2); if (on) ajLlamar({ accion: 'activo', id: id2, activo: true }, 'Usuario reactivado'); else confirmBox('¿Desactivar a ' + (u ? u.nombre : 'este usuario') + '? Ya no podrá entrar a la app.', 'Desactivar', () => ajLlamar({ accion: 'activo', id: id2, activo: false }, 'Usuario desactivado')); }
+  else if (a === 'toggle-pw') { const i = document.getElementById(b.dataset.t); if (i) { const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.innerHTML = icon(show ? 'eyeoff' : 'eye'); b.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña'); } }
   else if (a === 'aj-crear' && DLG && DLG.type === 'ajustes') {
     const n = DLG.nuevo, us = String(n.usuario).trim().toLowerCase();
     if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(us)) { toast('Usuario: de 3 a 30 letras minúsculas, números, punto o guion.', true); return; }
