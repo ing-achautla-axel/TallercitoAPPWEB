@@ -657,8 +657,8 @@ body{font-style:italic}
 <div id="tip" hidden></div>
 
 <script src="config.js"></script>
-<script src="qr.js"></script>
-<script src="etiqueta.js"></script>
+<script src="qr.js?v=20261215c"></script>
+<script src="etiqueta.js?v=20261215c"></script>
 <script>
 (function(){
 'use strict';
@@ -1774,6 +1774,7 @@ async function asegurarToken(n) {
 async function openLabel(kind) {
   if (!PV || !PV.n) return;
   try {
+    if (!window.Etiqueta || !Etiqueta.renderTexto) { toast('La app se está actualizando. Cierra y vuelve a abrir la app.', true); return; }
     const n = await asegurarToken(Object.assign({}, PV.n, S.notas[PV.n.id] || {})); PV.n = n; kind = kind || 'nota';
     const U = { cname, fmtDate, money, restoDe, garVence: garVence(n) };
     const r = kind === 'entrega' ? Etiqueta.renderEntrega(n, U) : kind === 'texto' ? Etiqueta.renderTexto(n, U) : Etiqueta.render(n, U);

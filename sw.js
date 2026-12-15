@@ -1,6 +1,6 @@
 /* Tallercito Plus: guarda la app para abrirla sin internet. Los datos de Supabase NO se guardan aquí
    (los maneja la app con su propia cola de sincronización); solo el "cascarón" de la app. */
-const V = 'tp-v1';
+const V = 'tp-v2';
 const SHELL = ['./', 'index.html', 'fonts.css', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'qr.js', 'etiqueta.js',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-latin-700-normal.woff2',
   'fonts/barlow-condensed-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2'];
@@ -10,6 +10,6 @@ self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== location.origin) return; // Supabase y demás: directo a la red
   // Primero la red (para ver cambios nuevos); sin red, lo guardado.
-  e.respondWith(fetch(r).then(res => { if (res.ok) { const cp = res.clone(); caches.open(V).then(c => c.put(r, cp)); } return res; })
+  e.respondWith(fetch(r, { cache: 'no-cache' }).then(res => { if (res.ok) { const cp = res.clone(); caches.open(V).then(c => c.put(r, cp)); } return res; })
     .catch(() => caches.match(r, { ignoreSearch: true }).then(m => m || (r.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
 });
