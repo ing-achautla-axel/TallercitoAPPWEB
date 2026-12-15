@@ -488,29 +488,103 @@ body{font-style:italic}
 .plate img{height:38px}
 
 
+
+/* ---------- Pulido de diseño v4 ----------
+   Tipografía: DM Sans para todo el texto; Barlow Condensed solo para cifras (folios, montos) y la marca.
+   Jerarquía: sin mayúsculas forzadas, sin cursiva de cuerpo, tres radios con sentido (8 controles, 10 tarjetas, 14 hojas),
+   sin sombra en listas (solo flotan el encabezado, la barra y los diálogos), el rojo queda para acciones y alertas. */
+:root{
+  --f-body:"DM Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-display:"DM Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-num:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --r:10px;--r-ctl:8px;--r-sheet:14px;
+  --bg:#F1F2F3;--surface:#FFFFFF;--surface-2:#F6F7F8;--line:#DCDFE2;--fg:#1B1D20;--muted:#59606A;--faint:#8A9097;
+  --gold:#5F6670;--gold-ink:#3B4048;--gold-soft:#E7E9EC;
+  --shadow:none;
+}
+body{font-style:normal;font-size:16px;line-height:1.45;font-optical-sizing:auto;letter-spacing:-.003em}
+.nav-b{font-style:normal}
+:root[data-theme="dark"]{--bg:#131416;--surface:#1B1D20;--surface-2:#222529;--line:#2E3236;--fg:#ECEEF0;--muted:#A4AAB2;--faint:#7C838B;--gold:#A9B0B8;--gold-ink:#D2D7DC;--gold-soft:#2A2E33;--shadow:none}
+.h-page{font:700 28px/1.15 var(--f-display);text-transform:none;letter-spacing:-.025em}
+.h-sec{font:700 17px/1.25 var(--f-display);text-transform:none;letter-spacing:-.01em}
+.empty strong,.fh strong,.pv-sheet-in strong{font-family:var(--f-display);text-transform:none;letter-spacing:-.01em}
+.todo-g h3{font:600 14px var(--f-display);text-transform:none;letter-spacing:0;color:var(--muted)}
+.field>label,.lbl{font-size:13.5px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
+.lbl{color:var(--fg);font-size:15px;font-weight:700;letter-spacing:-.01em}
+.sub{font-size:14px;line-height:1.4}
+.top .brand-name{font:700 20px/1 var(--f-num);letter-spacing:.03em}
+.card{border-radius:var(--r);box-shadow:none;border:1px solid var(--line)}
+.kpi{border-radius:var(--r);box-shadow:none}
+.kpi b,.hero b,.hc-amt,.badge-folio{font-family:var(--f-num);letter-spacing:.01em}
+.kpi b{font-size:30px}
+.kpi span{font-size:13.5px}
+.btn{border-radius:var(--r-ctl);font-weight:600;border-width:1px}
+.btn.primary{border-width:1px}
+input,select,textarea{border-radius:var(--r-ctl)}
+.chip{border-radius:var(--r-ctl);border-width:1px;font-weight:600;min-height:36px}
+.chip.on,.seg button[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.seg{border-radius:10px;border-width:1px;padding:3px}
+.seg button{border-radius:7px;font-weight:600}
+.stag{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:600;border-radius:6px;padding:3px 9px;gap:0}
+.stag::before{display:none}
+.stag b{font-family:var(--f-num);font-size:15px;margin-left:4px}
+.tag,.tg{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:600;border-radius:5px;padding:2px 7px}
+.badge-folio{border-radius:6px;font-size:21px;padding:5px 9px}
+.pk-row{border-radius:var(--r)}
+.tabbar{border-top:1px solid var(--line);box-shadow:none}
+.tab{border-radius:0;position:relative;font-weight:600}
+.tab[aria-current="page"]{background:none;color:var(--fg)}
+.tab[aria-current="page"]::before{content:"";position:absolute;top:-7px;left:50%;width:26px;height:3px;margin-left:-13px;border-radius:0 0 3px 3px;background:var(--brand)}
+.top{box-shadow:none}
+dialog{border-radius:var(--r-sheet)}
+.lg-town{font-size:14px;letter-spacing:0;text-transform:none;font-weight:500}
+.lg-title{font-family:var(--f-display);font-size:32px;text-transform:none;letter-spacing:-.025em}
+.lg-pitch h2{font-family:var(--f-display);text-transform:none;letter-spacing:-.025em}
+.hc-main strong{font-size:16.5px;font-weight:600;letter-spacing:-.01em}
+.hc-meta{display:flex;flex-direction:column;gap:1px;color:var(--muted);font-size:14px;line-height:1.35}
+.hc-meta .hc-by{font-size:13px;color:var(--faint)}
+.hc-amt{font-size:26px}
+
+
+.at-list{display:flex;flex-direction:column;padding:4px 14px}
+.at-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;color:var(--muted);font-size:15px}
+.at-row:last-child{border-bottom:0}
+.at-row b{font:700 20px var(--f-num);color:var(--faint)}
+.at-row.on{color:var(--fg)}
+.at-row.on b{color:var(--brand)}
+.ph.svc{background:var(--surface-2);color:var(--faint);font:700 30px var(--f-num);letter-spacing:.04em}
+.add-maq{border-color:var(--line);color:var(--fg);background:var(--surface);border-style:dashed}
+.add-maq:hover{border-color:var(--brand);color:var(--brand)}
+.pcard:hover{border-color:var(--fg)}
+.pk-row:hover{border-color:var(--fg)}
+
+.bl{position:relative;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:6px;flex:none;background:var(--b-otra);color:#fff;font:700 14px/1 var(--f-display);overflow:hidden;vertical-align:middle}
+.bl.b-singer{background:var(--b-singer)}.bl.b-brother{background:var(--b-brother)}.bl.b-yamata{background:var(--b-yamata)}.bl.b-liberty{background:var(--b-liberty)}.bl.b-hoseky{background:var(--b-hoseky)}.bl.b-toyama{background:var(--b-toyama)}.bl.b-janome{background:var(--b-janome)}.bl.b-tokina{background:var(--b-tokina)}
+.bl img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;padding:2px;border:1px solid var(--line);border-radius:6px}
+.ac{max-height:min(46vh,300px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.ac li{-webkit-tap-highlight-color:transparent;user-select:none}
+.ac li:active{background:var(--surface-2)}
+.ac li:hover:not(.hi){background:none}
+.mc .bl,.mrow .bl,.chip .bl{width:20px;height:20px;border-radius:5px;font-size:12px}
 /* ---------- Apariencia: tres diseños (data-skin) × modo claro/oscuro (data-theme). El modo se resuelve en JS y siempre queda escrito en <html>. ---------- */
-:root[data-skin="moderno"]{--r:16px;--f-display:"Cabin","Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;--shadow:0 1px 1px rgba(24,33,44,.04),0 6px 20px rgba(24,33,44,.07)}
+:root[data-skin="moderno"]{--r:12px;--shadow:none}
 :root[data-skin="moderno"][data-theme="light"]{--bg:#EDF0F4;--surface:#FFFFFF;--surface-2:#F4F6F9;--fg:#17202B;--muted:#4B5A6B;--faint:#7C8997;--line:#DAE0E7;--head:#212E3D;--navy:#212E3D;--brand:#CF312C;--brand-soft:#FBE8E7;--gold:#5D7085;--gold-ink:#2E3D4E;--gold-soft:#E5EAF0;--st-ent-bg:#212E3D;--folio:#CF312C;--grid:#E3E8EE;--axis:#C9D1DA}
 :root[data-skin="moderno"][data-theme="dark"]{--bg:#0E1319;--surface:#171F29;--surface-2:#1E2935;--fg:#E7ECF2;--muted:#A8B3C0;--faint:#7B8795;--line:#2A3645;--head:#131A22;--navy:#0B1015;--brand:#FF6B5E;--brand-soft:#37211F;--gold:#8EA2B7;--gold-ink:#C3D0DD;--gold-soft:#232F3C;--st-ent-bg:#33414F;--folio:#FF6B5E;--grid:#232D39;--axis:#3A4756;--shadow:0 1px 1px rgba(0,0,0,.35),0 8px 22px rgba(0,0,0,.35)}
-:root[data-skin="moderno"] .h-page,:root[data-skin="moderno"] .h-sec,:root[data-skin="moderno"] .kpi b{text-transform:none;letter-spacing:-.01em}
-:root[data-skin="moderno"] .top .brand-name{font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;letter-spacing:.02em;font-size:21px}
-:root[data-skin="moderno"] .card{border-color:transparent}
-:root[data-skin="moderno"][data-theme="dark"] .card{border-color:var(--line)}
+:root[data-skin="moderno"] .top .brand-name{letter-spacing:.03em;font-size:20px}
 :root[data-skin="moderno"] .btn.primary,:root[data-skin="moderno"] .chip.on,:root[data-skin="moderno"] .seg button[aria-pressed="true"]{background:var(--head);border-color:var(--head);color:#fff}
 :root[data-skin="moderno"][data-theme="dark"] .btn.primary,:root[data-skin="moderno"][data-theme="dark"] .chip.on,:root[data-skin="moderno"][data-theme="dark"] .seg button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#1A0A08}
 :root[data-skin="moderno"] .tab[aria-current="page"]{background:var(--gold-soft);color:var(--head)}
 :root[data-skin="moderno"][data-theme="dark"] .tab[aria-current="page"]{color:var(--brand);background:var(--brand-soft)}
 
-:root[data-skin="premium"]{--r:12px;--f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif}
+:root[data-skin="premium"]{--r:8px;--r-ctl:6px;--f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif}
+:root[data-skin="premium"] .h-page,:root[data-skin="premium"] .h-sec{text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+:root[data-skin="premium"] .h-page{font-size:32px}
 :root[data-skin="premium"][data-theme="dark"]{--bg:#0D0F11;--surface:#16181B;--surface-2:#1D2024;--fg:#F0EDE8;--muted:#B1ACA4;--faint:#857F77;--line:#2A2D31;--head:#08090A;--navy:#08090A;--brand:#FF3B31;--brand-ink:#FFFFFF;--brand-soft:#3A1613;--gold:#C9A55C;--gold-ink:#E5CC8F;--gold-soft:#2A2418;--st-ent-bg:#3A3427;--st-ent-fg:#F2DFA9;--folio:#E5CC8F;--chart-1:#FF3B31;--grid:#23262A;--axis:#3A3E43;--shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 26px rgba(0,0,0,.5)}
-:root[data-skin="premium"][data-theme="light"]{--bg:#F2EFE9;--surface:#FFFFFF;--surface-2:#F7F4EE;--fg:#16171A;--muted:#58554F;--faint:#8A857C;--line:#E0DACE;--head:#101214;--navy:#101214;--brand:#D5291F;--brand-soft:#FBE7E4;--gold:#97782B;--gold-ink:#6C531A;--gold-soft:#F3EAD2;--st-ent-bg:#101214;--folio:#B8271D;--shadow:0 1px 2px rgba(22,23,26,.06),0 10px 26px rgba(22,23,26,.08)}
+:root[data-skin="premium"][data-theme="light"]{--bg:#EFEEEC;--surface:#FFFFFF;--surface-2:#F6F5F3;--fg:#16171A;--muted:#58554F;--faint:#8A857C;--line:#E0DACE;--head:#101214;--navy:#101214;--brand:#D5291F;--brand-soft:#FBE7E4;--gold:#97782B;--gold-ink:#6C531A;--gold-soft:#F3EAD2;--st-ent-bg:#101214;--folio:#B8271D;--shadow:0 1px 2px rgba(22,23,26,.06),0 10px 26px rgba(22,23,26,.08)}
 :root[data-skin="premium"] .top{border-bottom:1px solid var(--gold)}
-:root[data-skin="premium"] .card{border-top:2px solid var(--gold-soft)}
-:root[data-skin="premium"][data-theme="dark"] .card{border-top-color:#3A3427}
-:root[data-skin="premium"] .btn.primary{background:linear-gradient(180deg,var(--brand),color-mix(in srgb,var(--brand) 82%,#000));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 2px 8px rgba(213,41,31,.28)}
-:root[data-skin="premium"] .tab[aria-current="page"]{box-shadow:inset 0 2px 0 var(--gold);border-radius:0 0 12px 12px}
+:root[data-skin="premium"] .btn.primary{background:var(--brand);box-shadow:none}
+:root[data-skin="premium"] .tab[aria-current="page"]::before{background:var(--gold)}
 :root[data-skin="premium"] .badge-folio{border:1px solid var(--gold)}
-:root[data-skin="premium"] .h-page{letter-spacing:.05em}
 
 .top .ghost-w[data-act="look"]{display:none}.look-in{display:inline-flex}
 @media (min-width:431px){.top .ghost-w[data-act="look"]{display:inline-flex}.look-in{display:none}}
@@ -590,8 +664,8 @@ body{font-style:italic}
   <aside class="side" aria-label="Menú principal">
     <div class="plate"><img class="logo-img" alt="El Tallercito"></div>
     <button class="nav-b" data-nav="notas"><svg class="i"><use href="#i-nota"/></svg>Notas</button>
-    <button class="nav-b" data-nav="precios"><svg class="i"><use href="#i-tag"/></svg>Listas de Precios</button>
-    <button class="nav-b" data-nav="clientes"><svg class="i"><use href="#i-users"/></svg>Lista de Clientes</button>
+    <button class="nav-b" data-nav="precios"><svg class="i"><use href="#i-tag"/></svg>Precios</button>
+    <button class="nav-b" data-nav="clientes"><svg class="i"><use href="#i-users"/></svg>Clientes</button>
     <button class="nav-b" data-nav="taller"><svg class="i"><use href="#i-box"/></svg>Taller</button>
     <button class="nav-b only-admin" data-nav="stats"><svg class="i"><use href="#i-chart"/></svg>Finanzas</button>
     <div class="grow"></div>
@@ -633,9 +707,9 @@ body{font-style:italic}
         </section>
 
         <!-- PRECIOS -->
-        <section class="view" id="v-precios" aria-label="Listas de Precios" hidden>
+        <section class="view" id="v-precios" aria-label="Precios" hidden>
           <div class="page-head">
-            <h1 class="h-page">Listas de Precios</h1>
+            <h1 class="h-page">Precios</h1>
             <div class="row">
               <button class="btn sm only-admin" data-act="toggle-costos" id="btn-costos" aria-pressed="false"><svg class="i"><use href="#i-eyeoff"/></svg><span>Costos</span></button>
               <button class="btn primary sm only-admin" data-act="new-item"><svg class="i"><use href="#i-plus"/></svg>Nuevo</button>
@@ -647,9 +721,9 @@ body{font-style:italic}
         </section>
 
         <!-- CLIENTES -->
-        <section class="view" id="v-clientes" aria-label="Lista de Clientes" hidden>
+        <section class="view" id="v-clientes" aria-label="Clientes" hidden>
           <div class="page-head">
-            <h1 class="h-page">Lista de Clientes</h1>
+            <h1 class="h-page">Clientes</h1>
             <button class="btn primary sm only-edit" data-act="new-client"><svg class="i"><use href="#i-plus"/></svg>Nuevo cliente</button>
           </div>
           <div class="grid2">
@@ -686,8 +760,8 @@ body{font-style:italic}
     <nav class="tabbar" aria-label="Menú principal">
       <div class="tabbar-in">
         <button class="tab" data-nav="notas"><svg class="i"><use href="#i-nota"/></svg>Notas</button>
-        <button class="tab" data-nav="precios"><svg class="i"><use href="#i-tag"/></svg>Listas de Precios</button>
-        <button class="tab" data-nav="clientes"><svg class="i"><use href="#i-users"/></svg>Lista de Clientes</button>
+        <button class="tab" data-nav="precios"><svg class="i"><use href="#i-tag"/></svg>Precios</button>
+        <button class="tab" data-nav="clientes"><svg class="i"><use href="#i-users"/></svg>Clientes</button>
         <button class="tab" data-nav="taller"><svg class="i"><use href="#i-box"/></svg>Taller</button>
         <button class="tab only-admin" data-nav="stats"><svg class="i"><use href="#i-chart"/></svg>Finanzas</button>
       </div>
@@ -733,7 +807,9 @@ const DEFAULT_SERVICES = [
   { codigo: 'ET-003', tipo: 'S', desc: 'Mantenimiento General', precio: 680, costo: 0 }
 ];
 const brandClass = m => { const k = norm(m); const f = BRANDS.find(b => norm(b) === k); return f ? 'b-' + norm(f) : 'b-otra'; };
-const dotHTML = m => '<i class="dot ' + brandClass(m) + '"></i>';
+const brandSlug = m => norm(m).replace(/[^a-z0-9]/g, '');
+const dotHTML = m => { const n = String(m || '').trim(), sl = brandSlug(n); return '<span class="bl ' + brandClass(m) + '" aria-hidden="true"><b>' + esc((n[0] || '?').toUpperCase()) + '</b>' + (sl ? '<img src="brands/' + esc(sl) + '.png" alt="" loading="lazy" decoding="async">' : '') + '</span>'; };
+document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.closest && t.closest('.bl')) t.remove(); }, true);
 const icon = n => '<svg class="i"><use href="#i-' + n + '"/></svg>';
 
 /* ---- estatus, pagos y entrega ---- */
@@ -747,7 +823,7 @@ const restoDe = (t, arr) => Math.max(0, Math.round(((+t || 0) - pagadoDe(arr)) *
 const pagoEst = (t, arr) => { const p = pagadoDe(arr); return (+t > 0 && p >= t - 0.005) ? 'pagado' : p > 0 ? 'abonado' : 'pendiente'; };
 const stagE = e => '<span class="stag ' + e + '">' + (e === 'entregado' ? 'Entregado' : 'En proceso') + '</span>';
 const stagP = s => '<span class="stag p-' + s + '">' + ({ pendiente: 'Pendiente de pago', abonado: 'Abonado', pagado: 'Pagado' }[s]) + '</span>';
-const entregaTxt = (f, h, long) => { const a = f ? fmtDate(f, long ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' }) : ''; return [long ? cap(a) : a, fmtHora(h)].filter(Boolean).join(' · '); };
+const entregaTxt = (f, h, long) => { const a = f ? fmtDate(f, long ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' }) : ''; return [long ? cap(a) : a, fmtHora(h)].filter(Boolean).join(', '); };
 function pagoRowHTML(p, i) {
   const k = p.k;
   return '<div class="abono" data-p="' + k + '"><div class="ab-top"><span class="lbl">Abono ' + (i + 1) + '</span><button class="icon-btn sm" data-act="del-pago" data-p="' + k + '" aria-label="Quitar abono ' + (i + 1) + '">' + icon('x') + '</button></div>' +
@@ -1096,7 +1172,7 @@ function startSession(s) {
   document.body.classList.toggle('ro', !canEdit());
   document.body.classList.toggle('is-admin', isAdmin());
   const rl = ROLE_LABEL[s.rol] || s.rol, nm = firstName(s.nombre) || s.email;
-  $$('[data-who-line]').forEach(el => { el.textContent = nm + ' · ' + rl + (s.modo === 'preview' ? ' (vista previa)' : ''); });
+  $$('[data-who-line]').forEach(el => { el.title = rl; el.textContent = nm + (s.modo === 'preview' ? ' (vista previa)' : ''); });
   $$('[data-who-name]').forEach(el => { el.textContent = nm; });
   $$('[data-who-role]').forEach(el => { el.textContent = rl + (s.modo === 'preview' ? ' · vista previa' : ''); });
   if (s.modo === 'supabase') sbStart();
@@ -1371,7 +1447,7 @@ function renderCliHint() {
   if (!D.clienteNombre.trim()) { el.innerHTML = ''; return; }
   const c = matchClient(D.clienteNombre);
   D.clienteId = c ? c.id : null;
-  if (!c) { el.innerHTML = '<div class="hint new">' + icon('plus') + '<span>Cliente nuevo. Se agregará a la Lista de Clientes al guardar la nota.</span></div>'; return; }
+  if (!c) { el.innerHTML = '<div class="hint new">' + icon('plus') + '<span>Cliente nuevo. Se agregará a Clientes al guardar la nota.</span></div>'; return; }
   const v = statsOfClient(c.id).visitas;
   const used = D.maquinas.map(m => norm(m.marca) + '|' + norm(m.modelo));
   const avail = (c.maquinas || []).map((m, i) => ({ m, i })).filter(x => used.indexOf(norm(x.m.marca) + '|' + norm(x.m.modelo)) < 0);
@@ -1418,10 +1494,11 @@ function showAC(inp) {
   ul.hidden = false;
 }
 function hideACs() { $$('.ac').forEach(u => { u.hidden = true; }); }
-document.addEventListener('pointerdown', e => {
+/* Elegir con un toque, no al deslizar: se usa click (no pointerdown) y mousedown solo conserva el foco del campo */
+document.addEventListener('mousedown', e => { if (e.target.closest('.ac li')) e.preventDefault(); });
+document.addEventListener('click', e => {
   const li = e.target.closest('.ac li'); if (!li) return;
-  e.preventDefault();
-  const ul = li.parentElement, inp = ul.parentElement.querySelector('[data-ac]'), o = ul._o[+li.dataset.i];
+  const ul = li.parentElement, inp = ul.parentElement.querySelector('[data-ac]'), o = ul._o && ul._o[+li.dataset.i]; if (!o) return;
   ul.hidden = true; pickAC(inp, o);
 });
 function pickAC(inp, o) {
@@ -1625,7 +1702,7 @@ function renderHist() {
     const late = e === 'proceso' && n.entregaFecha && n.entregaFecha < todayISO();
     const ent = n.entregaFecha || n.entregaHora ? '<p class="hc-ent' + (late ? ' late' : '') + '">Entrega estimada: ' + esc(entregaTxt(n.entregaFecha, n.entregaHora, false)) + (late ? ' · Vencida' : '') + '</p>' : '';
     const gv = e === 'entregado' && +n.garantiaDias > 0 ? garVence(n) : '', gar = !gv && e !== 'entregado' && +n.garantiaDias > 0 ? '<p class="hc-ent">Garantía de ' + (+n.garantiaDias) + ' días: se activa al entregar.</p>' : gv ? '<p class="hc-ent' + (gv < todayISO() ? ' late' : '') + '">' + (gv < todayISO() ? 'Garantía vencida el ' : 'Garantía vigente hasta el ') + esc(fmtDate(gv)) + '</p>' : '';
-    return '<article class="card hcard"><div class="hc-top"><span class="badge-folio num">' + esc(n.folio) + '</span><div class="hc-main"><strong>' + esc(cname(n)) + '</strong><span class="sub">' + esc(fmtDate(n.fecha)) + ' · ' + esc(maq) + (n.atendio ? ' · Le atendió ' + esc(n.atendio) : '') + '</span></div><div class="hc-money"><span class="hc-amt num">' + money(n.total) + '</span>' + (r > 0 ? '<span class="hc-rest num">Resto ' + money(r) + '</span>' : '') + '</div></div>' +
+    return '<article class="card hcard"><div class="hc-top"><span class="badge-folio num">' + esc(n.folio) + '</span><div class="hc-main"><strong>' + esc(cname(n)) + '</strong><span class="hc-meta"><span>' + esc(maq) + '</span><span class="hc-by">' + esc(fmtDate(n.fecha)) + (n.atendio ? ', atendió ' + esc(n.atendio) : '') + '</span></span></div><div class="hc-money"><span class="hc-amt num">' + money(n.total) + '</span>' + (r > 0 ? '<span class="hc-rest num">Resto ' + money(r) + '</span>' : '') + '</div></div>' +
       '<div class="hc-tags">' + stagE(e) + stagP(ps) + (pendOf('notas', n.id) ? '<span class="stag st-sync">Sin sincronizar</span>' : '') + '</div>' + ent + gar +
       '<div class="hc-acts">' +
       (e === 'proceso' ? (ro ? '' : '<button class="btn sm primary" data-act="entregar" data-id="' + n.id + '">' + icon('check') + 'ENTREGADO</button>') : '<span class="sub">' + (n.entregadoEn ? 'Entregada el ' + esc(fmtDate(n.entregadoEn)) : 'Entregada') + '</span>' + (ro ? '' : '<button class="link" data-act="deshacer-ent" data-id="' + n.id + '">Deshacer</button>')) +
@@ -2310,7 +2387,7 @@ function renderStats() {
   const cuRows = ['S', 'A', 'R', 'C', 'O'].filter(t => byT[t] > 0 || byTC[t] > 0);
   const chartCU = '<div class="card"><h2 class="h-sec">Costos y utilidad por concepto</h2><div class="sc"><table class="cu"><thead><tr><th>Concepto</th><th class="r">Ingreso</th><th class="r">Costo</th><th class="r">Utilidad</th></tr></thead><tbody>' +
     cuRows.map(t => '<tr><td>' + NM[t] + '</td><td class="r">' + money(byT[t] || 0) + '</td><td class="r">' + money(byTC[t] || 0) + '</td><td class="r">' + money((byT[t] || 0) - (byTC[t] || 0)) + '</td></tr>').join('') +
-    '<tr class="tot"><td>Total</td><td class="r">' + money(ventas) + '</td><td class="r">' + money(costoT) + '</td><td class="r">' + money(util) + '</td></tr></tbody></table></div><span class="sub">El costo sale de la Lista de Precios; los renglones sin costo registrado cuentan como $0.</span></div>';
+    '<tr class="tot"><td>Total</td><td class="r">' + money(ventas) + '</td><td class="r">' + money(costoT) + '</td><td class="r">' + money(util) + '</td></tr></tbody></table></div><span class="sub">El costo sale de Precios; los renglones sin costo registrado cuentan como $0.</span></div>';
   $('#s-body').innerHTML = ahora + kpis + '<div class="charts">' + chart1 + chart2 + chartCU + chart3 + chart4 + chart5 + chart6 + chart8 + chart9 + '</div>' + chart7;
 }
 /* tooltip de gráficas */
@@ -3014,8 +3091,8 @@ function renderFinanzas() {
 function atencionHTML() {
   const vm = Object.keys(S.ventas_maquinas).map(id => S.ventas_maquinas[id]).filter(v => v.estado === 'activa').map(v => vmCalc(v)), vmSaldo = vm.reduce((a, c) => a + Math.max(0, c.saldo), 0), vmAtr = vm.filter(c => c.atraso > 0.5).length;
   const por7 = garLista().vig.filter(x => x.dias <= 7).length; let bajos = 0; invCat().forEach(c => { const k = kardex(c.codigo); if (k && invMin(c.codigo) > 0 && k.qty <= invMin(c.codigo)) bajos++; });
-  const f = (n, t, tab) => '<button type="button" class="stag ' + (n ? 'p-pendiente' : 'entregado') + '" data-act="fz-tab" data-v="' + tab + '">' + t + ' <b class="num">' + n + '</b></button>';
-  return '<div class="now">' + f(vmAtr, 'Abonos de máquinas atrasados', 'maquinas') + (vmSaldo > 0 ? '<span class="stag proceso">Por cobrar en máquinas <b class="num">' + esc(money(vmSaldo)) + '</b></span>' : '') + f(por7, 'Garantías por vencer (7 d)', 'resumen') + f(bajos, 'Bajo el mínimo', 'inv') + '</div>';
+  const f = (n, t, tab) => '<button type="button" class="at-row' + (n ? ' on' : '') + '" data-act="fz-tab" data-v="' + tab + '"><span>' + t + '</span><b class="num">' + n + '</b></button>';
+  return '<div class="card at-list">' + f(vmAtr, 'Abonos de máquinas atrasados', 'maquinas') + (vmSaldo > 0 ? '<div class="at-row"><span>Por cobrar en máquinas</span><b class="num">' + esc(money(vmSaldo)) + '</b></div>' : '') + f(por7, 'Garantías por vencer en 7 días', 'resumen') + f(bajos, 'Artículos bajo el mínimo', 'inv') + '</div>';
 }
 function openGasto() {
   openDlg('gasto', dlgShell('Agregar gasto', '<div class="field"><label for="gs-c">Concepto</label><input id="gs-c" data-g="concepto" maxlength="120" autocomplete="off" placeholder="Ej. recibo de luz"></div>' +
@@ -3155,7 +3232,7 @@ dlg.addEventListener('click', e => {
   else if (a === 'add-m') { CD.maquinas.push({ k: uid('m'), marca: '', modelo: '' }); renderClientDlg(); const m = CD.maquinas[CD.maquinas.length - 1]; const el = document.getElementById('cm-a-' + m.k); if (el) el.focus(); }
   else if (a === 'del-m') { CD.maquinas = CD.maquinas.filter(m => m.k !== b.dataset.k); renderClientDlg(); }
   else if (a === 'save-client') saveClient();
-  else if (a === 'del-client') { const id = CD.id, nm = CD.nombre; confirmBox('Se eliminará a ' + nm + ' de la Lista de Clientes. Sus notas se conservan.', 'Eliminar', async () => { closeDlg(); await del('clientes', id); toast('Cliente eliminado'); }); }
+  else if (a === 'del-client') { const id = CD.id, nm = CD.nombre; confirmBox('Se eliminará a ' + nm + ' de Clientes. Sus notas se conservan.', 'Eliminar', async () => { closeDlg(); await del('clientes', id); toast('Cliente eliminado'); }); }
   else if (a === 'note-for') {
     const c = S.clientes[CD.id]; if (!c) return; const cid = CD.id; closeDlg();
     D = newDraft({ clienteNombre: c.nombre, clienteId: cid, telefono: c.telefono || '' });

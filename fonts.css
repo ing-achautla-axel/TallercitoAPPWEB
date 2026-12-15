@@ -4,7 +4,4 @@
 @font-face{font-family:'Barlow';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/barlow-latin-700-normal.woff2) format('woff2');}
 @font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format('woff2');}
 @font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format('woff2');}
-@font-face{font-family:'Cabin';font-style:italic;font-weight:400;font-display:swap;src:url(fonts/cabin-latin-400-italic.woff2) format('woff2');}
-@font-face{font-family:'Cabin';font-style:italic;font-weight:500;font-display:swap;src:url(fonts/cabin-latin-500-italic.woff2) format('woff2');}
-@font-face{font-family:'Cabin';font-style:italic;font-weight:600;font-display:swap;src:url(fonts/cabin-latin-600-italic.woff2) format('woff2');}
-@font-face{font-family:'Cabin';font-style:italic;font-weight:700;font-display:swap;src:url(fonts/cabin-latin-700-italic.woff2) format('woff2');}
+@font-face{font-family:'DM Sans';font-style:normal;font-weight:100 1000;font-display:swap;src:url(fonts/dm-sans-var-latin.woff) format('woff');}
