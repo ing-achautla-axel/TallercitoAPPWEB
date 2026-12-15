@@ -880,6 +880,20 @@ async function pullCol(col) {
     const rs = await sbAuthed(base + '?select=*&order=' + m.key + '&limit=1000&offset=' + off, { timeout: 60000 });
     all = all.concat(rs || []); if (!rs || rs.length < 1000) break; off += 1000;
   }
+  /* Costos: viven en tablas solo para administrador. Aquí se unen a lo que ve la app; el operador y el lector nunca los reciben. Si falla la lectura, se reintenta (no se muestran ceros). */
+  if (isAdmin() && (col === 'catalogo' || col === 'notas')) {
+    const ct = col === 'catalogo' ? 'catalogo_costos' : 'notas_costos', ck = col === 'catalogo' ? 'codigo' : 'nota_id', cm = {};
+    for (let o = 0; ; o += 1000) {
+      const cs = await sbAuthed('/rest/v1/' + ct + '?select=*&order=' + ck + '&limit=1000&offset=' + o, { timeout: 60000 });
+      (cs || []).forEach(x => { cm[x[ck]] = x; }); if (!cs || cs.length < 1000) break;
+    }
+    if (col === 'catalogo') all.forEach(r => { r.costo = cm[r.codigo] ? cm[r.codigo].costo : 0; });
+    else all.forEach(r => {
+      const sn = (cm[r.id] && cm[r.id].partidas) || {}, put = (it, p) => Object.assign({}, it, { costo: +(p && p.k) || 0 });
+      r.maquinas = (r.maquinas || []).map((mq, mi) => Object.assign({}, mq, { items: (mq.items || []).map((it, ii) => put(it, sn.m && sn.m[mi] && sn.m[mi][ii])) }));
+      r.sueltos = (r.sueltos || []).map((it, ii) => put(it, sn.s && sn.s[ii]));
+    });
+  }
   if (!SQ.on || gen !== SQ.gen) return;
   let next;
   if (col === 'config') { const r = all.find(x => x.id === 'app'); next = r ? m.from(r) : { seeded: true }; }
