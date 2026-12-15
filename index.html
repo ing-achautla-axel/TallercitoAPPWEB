@@ -122,7 +122,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);b
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
 .searchbox{position:relative}
 .searchbox svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--faint);pointer-events:none}
-.searchbox input{padding-left:40px}
+.searchbox input,.searchbox input[type=search]{padding-left:42px}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 13px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);font-size:14px;font-weight:600;color:var(--muted)}
 .chip.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
@@ -193,7 +193,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);b
 .hc-top{display:flex;gap:12px;align-items:flex-start}
 .badge-folio{font:700 20px var(--f-display);letter-spacing:.04em;background:var(--gold-soft);color:var(--gold-ink);border-radius:9px;padding:6px 9px;flex:none}
 .hc-main{flex:1;min-width:0}
-.hc-main strong{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hc-main strong{display:block;font-size:17px;overflow-wrap:anywhere}
 .hc-amt{font:700 24px var(--f-display);letter-spacing:.02em;white-space:nowrap}
 .hc-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .hc-acts select{width:auto;min-height:38px;font-size:14px;font-weight:600;padding:4px 10px}
@@ -221,7 +221,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);b
 .crow:hover{border-color:var(--brand)}
 .av{width:46px;height:46px;border-radius:50%;background:var(--brand-soft);color:var(--brand);display:flex;align-items:center;justify-content:center;font:700 20px var(--f-display);flex:none;letter-spacing:.03em}
 .cmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
-.cmain strong{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmain strong{font-size:17px;overflow-wrap:anywhere}
 .mini{display:flex;gap:6px;flex-wrap:wrap}
 .mc{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 8px}
 .cstat{text-align:right;font-size:13px;color:var(--muted);white-space:nowrap}
@@ -253,7 +253,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);b
 .col:hover i,.col.hot i{filter:brightness(1.18)}
 .hb{display:flex;flex-direction:column;gap:10px}
 .hb-r{display:grid;grid-template-columns:minmax(80px,38%) 1fr auto;gap:10px;align-items:center;min-width:0}
-.hb-r .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}
+.hb-r .n{overflow-wrap:anywhere;font-size:14.5px}
 .hb-r .tr{height:12px;position:relative;background:var(--surface-2);border-radius:0 4px 4px 0}
 .hb-r .tr i{display:block;height:100%;background:var(--chart-1);border-radius:0 4px 4px 0}
 .hb-r .v{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -422,6 +422,9 @@ textarea{min-height:64px}
 .head-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .head-grid .field{min-width:0}
 @media (max-width:339px){.head-grid{grid-template-columns:1fr}}
+/* Encabezado en celulares angostos: el nombre no se corta aunque haya 2 botones (administrador) */
+@media (max-width:420px){.top .brand-name{font-size:21px;letter-spacing:.02em}.top-in{gap:8px}.top .brand-wrap{min-width:0}}
+@media (max-width:370px){.top .brand-name{font-size:19px;letter-spacing:0}}
 .maq{gap:10px;border-left-width:4px}
 .maq-head .h-sec{font-size:19px}
 .item{padding:8px;gap:6px;border-radius:10px}
@@ -1003,6 +1006,8 @@ function startSession(s) {
 }
 function endSession() {
   sbStop(); if (SUPABASE.url) { S.clientes = {}; S.catalogo = {}; S.notas = {}; S.config = {}; }
+  /* Al salir se limpia lo que la pantalla recuerda, para que la siguiente persona no herede filtros ni costos a la vista. */
+  PF.q = ''; PF.cat = 'all'; PF.costos = false; HF.q = ''; HF.st = 'all'; CF.q = ''; CF2.tag = 'todos'; ['#h-q', '#p-q', '#c-q'].forEach(id => { const e = $(id); if (e) e.value = ''; });
   SESSION = null; sessSave(null); closeDlg(); try { dlgC.close(); } catch (e) { }
   $('#app').hidden = true; $('#login').hidden = false; $('#lg-pass').value = ''; loginErr('');
   window.scrollTo({ top: 0 });
@@ -1794,7 +1799,7 @@ function renderPrecios() {
   $('#p-list').innerHTML = '<div class="pgrid">' + list.map(c => '<' + (isAdmin() ? 'button class="pcard" data-act="edit-item" data-code="' + esc(c.codigo) + '"' : 'div class="pcard"') + '><div class="ph' + (!c.foto && c.tipo === 'S' ? ' svc' : '') + '">' +
     (c.foto ? '<img loading="lazy" alt="' + esc(c.desc) + '" src="' + c.foto + '">' : c.tipo === 'S' ? esc(c.codigo.replace('ET-', '')) : icon('image')) +
     '</div><div class="pb"><span class="code">' + esc(c.codigo) + '</span><span class="d">' + esc(c.desc) + '</span><span class="p num">' + money(c.precio) + '</span>' +
-    (PF.costos ? '<span class="c num">Costo ' + money(c.costo || 0) + ' · Ganancia ' + money((c.precio || 0) - (c.costo || 0)) + '</span>' : '') + '</div></' + (canEdit() ? 'button' : 'div') + '>').join('') + '</div>';
+    (isAdmin() && PF.costos ? '<span class="c num">Costo ' + money(c.costo || 0) + ' · Ganancia ' + money((c.precio || 0) - (c.costo || 0)) + '</span>' : '') + '</div></' + (canEdit() ? 'button' : 'div') + '>').join('') + '</div>';
 }
 function itemFormBody(st) {
   const lock = !st.isNew;
