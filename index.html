@@ -754,7 +754,7 @@ function garantiaCardHTML() {
   const d = +D.garantiaDias || 0, pers = garPers(d);
   return '<section class="card head-card" aria-label="Garantía"><h2 class="h-sec">Garantía</h2><div class="grid2"><div class="field"><label for="f-gs">Plazo desde la entrega</label><select id="f-gs" data-f="garSel">' +
     GAR_OPC.map(o => '<option value="' + o[0] + '"' + (!pers && o[0] === d ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '<option value="x"' + (pers ? ' selected' : '') + '>Personalizado</option></select></div>' +
-    (pers ? '<div class="field"><label for="f-gd">Días</label><input id="f-gd" inputmode="numeric" data-f="garantiaDias" value="' + esc(d || '') + '" placeholder="Ej. 15"></div>' : '') + '</div><p class="sub" style="margin-top:8px">' + (d > 0 ? (estOf(D) === 'entregado' && D.entregadoEn ? 'Activa desde el ' + esc(fmtDate(D.entregadoEn)) + ' · vence el ' + esc(fmtDate(garVence(D))) + '.' : 'La garantía se activa cuando la nota se marca como entregada.') : 'Elige un plazo para que se active al entregar la nota.') + '</p></section>';
+    (pers ? '<div class="field"><label for="f-gd">Días</label><input id="f-gd" inputmode="numeric" data-f="garantiaDias" value="' + esc(d || '') + '" placeholder="Ej. 15"></div>' : '') + '</div><p class="sub" style="margin-top:8px">' + (d > 0 ? (!D.garManual && estOf(D) !== 'entregado' ? 'Sugerida por el servicio (Mantenimiento 2 meses; Reparación o Ajuste 40 días). Puedes cambiarla. ' : '') + (estOf(D) === 'entregado' && D.entregadoEn ? 'Activa desde el ' + esc(fmtDate(D.entregadoEn)) + ' · vence el ' + esc(fmtDate(garVence(D))) + '.' : 'La garantía se activa cuando la nota se marca como entregada.') : 'Elige un plazo para que se active al entregar la nota.') + '</p></section>';
 }
 function pagosCardHTML() { return '<section class="card pagos" aria-label="Pagos"><h2 class="h-sec" style="margin-bottom:12px">Pagos</h2>' + payBlockHTML(D.pagos, draftTotal(D)) + '</section>'; }
 
@@ -1295,8 +1295,15 @@ function editorHTML() {
     '<div class="card"><div class="field"><label for="f-obs">Observaciones (opcional)</label><textarea id="f-obs" data-f="obs" placeholder="Falla reportada, accesorios que deja el cliente, fecha de entrega…">' + esc(D.obs) + '</textarea></div></div>' +
     '<div class="savebar"><div><span class="lbl">Total</span><strong class="num" id="tot">' + money(draftTotal(D)) + '</strong><span class="sb-sub num" id="sb-sub">' + esc(sbText(D.pagos, draftTotal(D))) + '</span></div><button class="btn primary" data-act="save-note">' + icon('image') + 'Guardar y crear imagen</button></div>';
 }
+/* Garantía sugerida por tipo de servicio: Mantenimiento 2 meses; Reparación o Ajuste 40 días. Se sigue la sugerencia mientras la persona no elija otro plazo. */
+function garAuto(d) {
+  const t = []; ((d && d.maquinas) || []).forEach(m => (m.items || []).forEach(i => t.push(String(i.desc || '')))); ((d && d.sueltos) || []).forEach(i => t.push(String(i.desc || '')));
+  const x = t.join(' ').toLowerCase();
+  return /mantenimiento/.test(x) ? 60 : /reparaci|ajuste/.test(x) ? 40 : 0;
+}
 function renderEditor() {
   if (!D) D = newDraft();
+  if (!D.garManual && estOf(D) !== 'entregado') D.garantiaDias = garAuto(D);
   const ed = $('#ed');
   const ae = document.activeElement; const keep = ae && ed.contains(ae) ? ae.id : '';
   ed.innerHTML = editorHTML();
@@ -1388,8 +1395,8 @@ $('#ed').addEventListener('input', e => {
   const t = e.target, f = t.dataset.f;
   if (t.dataset.pf && D) { payInput(t, D.pagos); refreshPay($('#ed'), D.pagos, draftTotal(D)); return; }
   if (!f || !D) return;
-  if (f === 'garSel') { D.garantiaDias = t.value === 'x' ? (garPers(D.garantiaDias) ? D.garantiaDias : 30) : +t.value; renderEditor(); return; }
-  if (f === 'garantiaDias') { D.garantiaDias = Math.max(0, Math.min(1095, parseInt(t.value, 10) || 0)); return; }
+  if (f === 'garSel') { D.garManual = true; D.garantiaDias = t.value === 'x' ? (garPers(D.garantiaDias) ? D.garantiaDias : 30) : +t.value; renderEditor(); return; }
+  if (f === 'garantiaDias') { D.garManual = true; D.garantiaDias = Math.max(0, Math.min(1095, parseInt(t.value, 10) || 0)); return; }
   if (f === 'fecha' || f === 'telefono' || f === 'obs' || f === 'entregaFecha' || f === 'entregaHora' || f === 'atendio') { D[f] = t.value; return; }
   if (f === 'clienteNombre') {
     D.clienteNombre = t.value; showAC(t);
@@ -1509,6 +1516,7 @@ async function saveNote() {
     if (!cdoc.maquinas.some(x => norm(x.marca) === norm(ma) && norm(x.modelo) === norm(mo))) cdoc.maquinas.push({ marca: ma, modelo: mo });
   });
   const cleanItem = i => ({ codigo: i.codigo || '', desc: i.desc.trim(), cant: +i.cant, precio: +i.precio, costo: +i.costo || 0, tipo: i.tipo });
+  if (!D.garManual && estOf(D) !== 'entregado') D.garantiaDias = garAuto(D);
   const prev = D.id ? S.notas[D.id] : null;
   const nota = {
     folio, fecha: D.fecha || todayISO(), clienteId: cid, clienteNombre: cdoc.nombre, telefono: tel,
@@ -1586,6 +1594,7 @@ async function savePagos() {
 }
 function loadDraftFrom(n) {
   D = newDraft({
+    garManual: (+n.garantiaDias || 0) !== garAuto(n),
     id: n.id, folio: n.folio, fecha: n.fecha, clienteNombre: cname(n), clienteId: n.clienteId, telefono: n.telefono || '', obs: n.obs || '', atendio: n.atendio || '', estado: estOf(n), etapa: n.etapa || '', etapaHist: n.etapaHist || [], entregadoEn: n.entregadoEn || '', qrToken: n.qrToken || '', qrRevocado: !!n.qrRevocado, garantiaDias: n.garantiaDias || 0, entregaFecha: n.entregaFecha || '', entregaHora: n.entregaHora || '', pagos: (n.pagos || []).map(p => Object.assign({ k: uid('p') }, p)),
     maquinas: (n.maquinas || []).map(m => ({ k: uid('m'), marca: m.marca, modelo: m.modelo, pedal: m.pedal !== false, items: (m.items || []).map(i => Object.assign({ k: uid('i') }, i)) })),
     sueltos: (n.sueltos || []).map(i => Object.assign({ k: uid('i') }, i))
