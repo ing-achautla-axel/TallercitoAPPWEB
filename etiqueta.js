@@ -37,35 +37,42 @@
     for (k = 4; k >= 0; k--) { text = summaryLines(n, k, U).join('\n'); qr = QR.encode(text, 'L'); if (qr.version <= 9) return { text: text, qr: qr }; }
     return { text: text, qr: qr };
   }
-  /* QR a la izquierda (máx. 150 px) y datos a la derecha, con el logo arriba. Devuelve la columna derecha: x, ancho y borde inferior del QR. */
-  function frame(x, qr) {
-    var q = 1, px = Math.max(3, Math.floor(150 / (qr.size + 2 * q))), side = (qr.size + 2 * q) * px;
-    QR.draw(x, qr, MX + q * px, MY + q * px, px);
-    var tx = MX + side + 10; return { tx: tx, tw: W - MX - tx, bottom: MY + side };
+  /* Encabezado común: logo + EL TALLERCITO + número, con una línea debajo. Devuelve la y donde empieza el contenido. */
+  function header(x, titulo) {
+    var lh = logo(x, MX, MY, 54);
+    x.font = '700 15px ' + CF; x.fillText('EL TALLERCITO', MX + 60, MY, CW - 60);
+    x.font = '700 30px ' + CF; x.fillText(titulo, MX + 60, MY + 14, CW - 60);
+    var y = MY + Math.max(lh, 44) + 2; x.fillRect(MX, y, CW, 2); return y + 7;
+  }
+  /* QR a la izquierda (máx. 128 px) bajo el encabezado; los datos van a la derecha y el nombre del cliente debajo, en su propio renglón. */
+  function frame(x, qr, y0) {
+    var q = 1, px = Math.max(3, Math.floor(128 / (qr.size + 2 * q))), side = (qr.size + 2 * q) * px;
+    QR.draw(x, qr, MX + q * px, y0 + q * px, px);
+    var tx = MX + side + 12; return { tx: tx, tw: W - MX - tx, top: y0, bottom: y0 + side };
+  }
+  function nombre(x, U, n, f) {
+    var y = Math.min(f.bottom + 5, H - MY - 24);
+    x.font = '700 22px ' + CF; x.fillText(fit(x, U.cname(n), '700 22px ' + CF, CW), MX, y, CW); return y;
   }
   function renderLabel(n, U) {
-    var b = blank(), x = b.x, r = labelQR(n, U), f = frame(x, r.qr), lh = logo(x, f.tx, MY, Math.min(f.tw, 70));
-    var y = MY + lh + 6;
-    x.font = '700 32px ' + CF; x.fillText('N.º ' + n.folio, f.tx, y, f.tw);
-    y += 40; x.font = '600 14px ' + BF; x.fillText(U.fmtDate(n.fecha, { day: 'numeric', month: 'short' }), f.tx, y, f.tw);
+    var b = blank(), x = b.x, r = labelQR(n, U), y0 = header(x, 'N.º ' + n.folio), f = frame(x, r.qr, y0), y = f.top + 2;
+    x.font = '600 14px ' + BF; x.fillText(U.fmtDate(n.fecha, { day: 'numeric', month: 'short', year: 'numeric' }), f.tx, y, f.tw);
     var resta = U.restoDe(n.total || 0, n.pagos);
-    x.fillText('Total ' + U.money(n.total), f.tx, y + 18, f.tw);
-    x.font = '700 15px ' + BF; x.fillText(resta > 0 ? 'Resta ' + U.money(resta) : 'PAGADA', f.tx, y + 36, f.tw);
-    var ny = Math.max(f.bottom + 6, y + 60);
-    x.font = '700 22px ' + CF; x.fillText(fit(x, U.cname(n), '700 22px ' + CF, CW), MX, ny, CW);
-    if (linkFor(n)) { x.font = '600 11px ' + BF; x.fillText('Escanea para ver el estado de tu máquina', MX, Math.min(ny + 28, H - MY - 14), CW); }
+    x.fillText('Total ' + U.money(n.total), f.tx, y + 22, f.tw);
+    x.font = '700 16px ' + BF; x.fillText(resta > 0 ? 'Resta ' + U.money(resta) : 'PAGADA', f.tx, y + 44, f.tw);
+    if (linkFor(n)) { x.font = '600 11px ' + BF; x.fillText('Escanea el QR', f.tx, y + 72, f.tw); x.fillText('para ver el estado', f.tx, y + 85, f.tw); }
+    nombre(x, U, n, f);
     return { canvas: b.c, text: r.text, version: r.qr.version };
   }
   function renderEntrega(n, U) {
-    var fmtDate = U.fmtDate, lk = linkFor(n) || ('N.º ' + n.folio), b = blank(), x = b.x, qr = QR.encode(lk, 'M'), f = frame(x, qr), lh = logo(x, f.tx, MY, Math.min(f.tw, 84)), y = MY + lh + 4;
-    x.font = '700 30px ' + CF; x.fillText('N.º ' + n.folio, f.tx, y, f.tw);
-    x.font = '600 13px ' + BF; y += 38;
+    var fmtDate = U.fmtDate, lk = linkFor(n) || ('N.º ' + n.folio), b = blank(), x = b.x, qr = QR.encode(lk, 'M'), y0 = header(x, 'N.º ' + n.folio), f = frame(x, qr, y0), y = f.top + 2;
+    x.font = '600 13px ' + BF;
     x.fillText(n.entregadoEn ? 'Entregada ' + fmtDate(n.entregadoEn, { day: 'numeric', month: 'short' }) : 'En el taller', f.tx, y, f.tw);
-    x.font = '700 14px ' + BF; y += 20;
+    x.font = '700 14px ' + BF; y += 22;
     x.fillText(U.garVence ? 'Garantía hasta' : (+n.garantiaDias > 0 ? 'Garantía ' + n.garantiaDias + ' días' : 'Sin garantía'), f.tx, y, f.tw);
-    if (U.garVence) { x.font = '700 20px ' + CF; x.fillText(fmtDate(U.garVence, { day: 'numeric', month: 'short', year: 'numeric' }), f.tx, y + 18, f.tw); }
-    x.font = '600 11px ' + BF; x.fillText('Escanea para ver el estado', MX, Math.min(f.bottom + 4, H - MY - 40), CW);
-    x.font = '700 22px ' + CF; x.fillText(fit(x, U.cname(n), '700 22px ' + CF, CW), MX, H - MY - 24, CW);
+    if (U.garVence) { x.font = '700 22px ' + CF; x.fillText(fmtDate(U.garVence, { day: 'numeric', month: 'short', year: 'numeric' }), f.tx, y + 18, f.tw); }
+    x.font = '600 11px ' + BF; x.fillText('Escanea el QR', f.tx, f.top + 72, f.tw); x.fillText('para ver el estado', f.tx, f.top + 85, f.tw);
+    nombre(x, U, n, f);
     return { canvas: b.c, text: lk, version: qr.version };
   }
   /* La nota completa en texto: se imprime aunque no haya internet ni teléfono del cliente. Si no cabe, sigue en otra etiqueta. */
@@ -121,15 +128,13 @@
   }
   /* Etiqueta de pieza o refacción: código y descripción (el QR lleva solo el código para el lector). */
   function renderPieza(p, U) {
-    var b = blank(), x = b.x, qr = QR.encode(String(p.codigo), 'M'), q = 1, px = Math.max(3, Math.floor(120 / (qr.size + 2 * q))), side = (qr.size + 2 * q) * px;
-    QR.draw(x, qr, MX + q * px, MY + q * px, px);
-    var tx = MX + side + 10, tw = W - MX - tx, lh = logo(x, tx, MY, Math.min(tw, 72));
-    x.font = '700 32px ' + CF; x.fillText(fit(x, String(p.codigo), '700 32px ' + CF, tw), tx, MY + lh + 6, tw);
-    x.font = '600 13px ' + BF; x.fillText(({ S: 'Servicio', A: 'Accesorio', R: 'Refacción', C: 'Consumible' })[p.tipo] || '', tx, MY + lh + 42, tw);
+    var b = blank(), x = b.x, qr = QR.encode(String(p.codigo), 'M'), y0 = header(x, fit(x, String(p.codigo), '700 30px ' + CF, CW - 60)), f = frame(x, qr, y0);
+    x.font = '700 30px ' + CF;
+    x.font = '600 14px ' + BF; x.fillText(({ S: 'Servicio', A: 'Accesorio', R: 'Refacción', C: 'Consumible' })[p.tipo] || '', f.tx, f.top + 2, f.tw);
     x.font = '700 20px ' + CF;
-    var words = cut(p.desc, 70).split(' '), line = '', y = Math.max(MY + side + 6, MY + 118), rows = 0;
-    words.forEach(function (w) { var t = line ? line + ' ' + w : w; if (x.measureText(t).width > CW && line) { if (rows < 2) x.fillText(line, MX, y + rows * 24, CW); rows++; line = w; } else line = t; });
-    if (rows < 2) x.fillText(line, MX, y + rows * 24, CW);
+    var words = cut(p.desc, 70).split(' '), line = '', y = Math.min(f.bottom + 5, H - MY - 48), rows = 0;
+    words.forEach(function (w) { var t = line ? line + ' ' + w : w; if (x.measureText(t).width > CW && line) { if (rows < 2) x.fillText(line, MX, y + rows * 22, CW); rows++; line = w; } else line = t; });
+    if (rows < 2) x.fillText(line, MX, y + rows * 22, CW);
     return { canvas: b.c, text: String(p.codigo), version: qr.version };
   }
   window.Etiqueta = { render: renderLabel, renderEntrega: renderEntrega, renderTexto: renderTexto, renderPieza: renderPieza, summaryLines: summaryLines };
