@@ -1747,6 +1747,9 @@ const logoReady = new Promise(r => { LOGO.onload = r; LOGO.onerror = r; });
 LOGO.src = LOGO_SRC;
 $$('.logo-img').forEach(i => { i.src = LOGO_SRC; });
 
+const BRAND_IMG = {};
+const brandKey = m => BRAND_ALIAS[brandSlug(m)] || brandSlug(m);
+const loadBrandImgs = names => Promise.all([...new Set((names || []).map(brandKey))].filter(sl => sl && LOGOS.has(sl) && !BRAND_IMG[sl]).map(sl => new Promise(r => { const i = new Image(); i.onload = () => { BRAND_IMG[sl] = i; r(); }; i.onerror = r; i.src = 'brands/' + sl + '.png'; })));
 function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function layoutNota(ctx, n, draw, W, H) {
   const P = 56, FB = 'Cabin, Barlow, system-ui, sans-serif', FD = '"Barlow Condensed","Arial Narrow",sans-serif';
@@ -1796,11 +1799,14 @@ function layoutNota(ctx, n, draw, W, H) {
     y += 116 + 8;
   }
   y += 24;
-  const groups = (n.maquinas || []).map(m => ({ title: (m.marca + ' ' + m.modelo).trim() || 'Máquina', right: m.pedal === false ? 'Sin pedal' : 'Con pedal', items: m.items || [] }));
+  const groups = (n.maquinas || []).map(m => ({ marca: m.marca, title: (m.marca + ' ' + m.modelo).trim() || 'Máquina', right: m.pedal === false ? 'Sin pedal' : 'Con pedal', items: m.items || [] }));
   if ((n.sueltos || []).length) groups.push({ title: 'Productos', right: '', items: n.sueltos });
   groups.forEach(g => {
     rect(P, y, W - 2 * P, 66, '#FCEBE9', 16);
-    T(fit(g.title, W - 2 * P - 220, 'italic 700 33px ' + FB), P + 24, y + 44, 'italic 700 33px ' + FB, NAVY);
+    const bi = g.marca ? BRAND_IMG[brandKey(g.marca)] : null; let tx0 = P + 24;
+    if (bi && draw) { const bw = 132, bh = 50, bx = P + 12, by0 = y + 8; rect(bx, by0, bw, bh, '#FFFFFF', 10); const k = Math.min((bw - 14) / bi.naturalWidth, (bh - 10) / bi.naturalHeight), iw = bi.naturalWidth * k, ih = bi.naturalHeight * k; ctx.drawImage(bi, bx + (bw - iw) / 2, by0 + (bh - ih) / 2, iw, ih); }
+    if (bi) tx0 = P + 12 + 132 + 18;
+    T(fit(g.title, W - P - 24 - tx0 - 150, 'italic 700 33px ' + FB), tx0, y + 44, 'italic 700 33px ' + FB, NAVY);
     if (g.right) T(g.right, W - P - 24, y + 43, 'italic 600 26px ' + FB, MUT, 'right');
     y += 66 + 12;
     const hf = 'italic 700 20px ' + FB, hc = '#6F6A64';
@@ -1853,6 +1859,7 @@ function layoutNota(ctx, n, draw, W, H) {
 }
 async function renderNotaCanvas(n) {
   try { await Promise.race([Promise.all([logoReady, document.fonts.load('700 40px "Barlow Condensed"'), document.fonts.load('italic 500 28px Cabin'), document.fonts.load('italic 600 28px Cabin'), document.fonts.load('italic 700 28px Cabin')]), new Promise(r => setTimeout(r, 900))]); } catch (e) { }
+  try { await Promise.race([loadBrandImgs((n.maquinas || []).map(m => m.marca)), new Promise(r => setTimeout(r, 1200))]); } catch (e) { }
   const W = 1080;
   const c0 = document.createElement('canvas'); c0.width = W; c0.height = 10;
   const h = Math.ceil(layoutNota(c0.getContext('2d'), n, false, W, 0));
