@@ -1783,7 +1783,7 @@ async function openLabel(kind) {
       '<img class="pv-img" style="image-rendering:pixelated;border:1px solid var(--line);background:#fff;max-width:340px" alt="Etiqueta de la nota ' + esc(n.folio) + '" src="' + url + '">' +
       '<p class="pv-tip">Etiqueta de 40 × 30 mm. ' + (kind === 'nota' ? 'El QR abre la página de seguimiento: estado, nota completa y garantía.' : 'El QR abre el seguimiento: estado de la máquina y garantía.') + '</p>' +
       (rev ? '<p class="hint err">El enlace de seguimiento de esta nota está desactivado.</p>' : '') +
-      '<details><summary>Texto del QR</summary><pre style="white-space:pre-wrap;font-size:12px">' + esc(r.text) + '</pre></details>';
+      prnAyudaHTML() + '<details><summary>Texto del QR</summary><pre style="white-space:pre-wrap;font-size:12px">' + esc(r.text) + '</pre></details>';
     dlg.innerHTML = pvShell(n, body, ('bluetooth' in navigator ? '<button class="btn primary" data-act="label-bt">' + icon('tag') + 'Imprimir directo (Bluetooth)</button><button class="btn" data-act="label-print">Imprimir con el sistema</button>' : '<button class="btn primary" data-act="label-print">' + icon('tag') + 'Imprimir etiqueta</button>') + '<button class="btn" data-act="label-dl">' + icon('download') + 'Descargar</button><button class="btn" data-act="label-share">' + icon('chat') + 'Enviar a la app de la impresora</button>' + (isAdmin() ? '<button class="btn" data-act="label-rev">' + (rev ? 'Reactivar enlace' : 'Desactivar enlace') + '</button>' : '') + '<button class="btn" data-act="label-back">Volver a la nota</button>');
   } catch (e) { try { console.error(e); } catch (x) { } toast('No se pudo crear la etiqueta.', true); }
 }
@@ -1812,36 +1812,58 @@ function printBlob(blob) {
 /* ============ Impresión directa por Bluetooth (E3.3, Phomemo M110) ============
    Usa Web Bluetooth (Chrome en Android o computadora; no existe en iPhone). Funciona sin internet. Se pide elegir la impresora una vez
    por sesión (el navegador no permite saltarse ese paso). Protocolo de raster de la serie Phomemo; si el modelo no responde, queda "Enviar a la app". */
-const PRN = { dev: null, ch: null, nombre: '' };
-const PRN_SVC = ['0000ff00-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455', '0000ffe0-0000-1000-8000-00805f9b34fb', '000018f0-0000-1000-8000-00805f9b34fb', '0000fee7-0000-1000-8000-00805f9b34fb', '0000ae30-0000-1000-8000-00805f9b34fb', '0000fff0-0000-1000-8000-00805f9b34fb'];
-const prnDens = () => { let d = 0; try { d = +localStorage.getItem('tp_dens'); } catch (e) { } return d >= 1 && d <= 15 ? d : 8; };
+const PRN = { dev: null, ch: null, nombre: '', info: '' };
+const PRN_SVC = ['0000ff00-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455', '0000ffe0-0000-1000-8000-00805f9b34fb', '000018f0-0000-1000-8000-00805f9b34fb', '0000fee7-0000-1000-8000-00805f9b34fb', '0000ae30-0000-1000-8000-00805f9b34fb', '0000fff0-0000-1000-8000-00805f9b34fb', '0000ff10-0000-1000-8000-00805f9b34fb', '0000fe59-0000-1000-8000-00805f9b34fb', '00001800-0000-1000-8000-00805f9b34fb', '0000180a-0000-1000-8000-00805f9b34fb'];
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+const prnDens = () => { const d = +lsGet('tp_dens', 8); return d >= 1 && d <= 15 ? d : 8; };
+const prnModo = () => lsGet('tp_modo', 'A');
+const PRN_MODOS = [['A', 'A · M110 estándar (320 px)'], ['B', 'B · M110 con ancho completo (384 px)'], ['C', 'C · tipo T02 / M02'], ['D', 'D · sin comandos de cabecera']];
 async function prnConectar() {
   if (!('bluetooth' in navigator)) throw Object.assign(new Error('nobt'), { name: 'NoBluetooth' });
   if (PRN.dev && PRN.dev.gatt.connected && PRN.ch) return PRN.ch;
   const dev = PRN.dev || await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: PRN_SVC });
   dev.addEventListener('gattserverdisconnected', () => { PRN.ch = null; });
-  const srv = await dev.gatt.connect(); let ch = null;
+  const srv = await dev.gatt.connect(); let ch = null, info = [];
   for (const sv of await srv.getPrimaryServices()) {
-    for (const c of await sv.getCharacteristics()) { if (c.properties.writeWithoutResponse || c.properties.write) { if (!ch || /ff02|bef8d6c9/.test(c.uuid)) ch = c; } }
+    for (const c of await sv.getCharacteristics()) {
+      const pr = Object.keys(c.properties).filter(k => c.properties[k]).join('+'); info.push(sv.uuid.slice(4, 8) + '/' + c.uuid.slice(4, 8) + ':' + pr);
+      if (c.properties.writeWithoutResponse || c.properties.write) { if (!ch || /0000ff02|bef8d6c9/.test(c.uuid)) ch = c; }
+    }
   }
+  PRN.info = info.join(' · ');
   if (!ch) { try { dev.gatt.disconnect(); } catch (e) { } throw Object.assign(new Error('nochar'), { name: 'NoWritable' }); }
   PRN.dev = dev; PRN.ch = ch; PRN.nombre = dev.name || 'impresora'; return ch;
 }
-function prnRaster(canvas) {
-  const w = canvas.width, h = canvas.height, bw = Math.ceil(w / 8), px = canvas.getContext('2d').getImageData(0, 0, w, h).data, out = new Uint8Array(bw * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, lum = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; if (px[i + 3] > 20 && lum < 140) out[y * bw + (x >> 3)] |= 0x80 >> (x & 7); }
-  const head = [0x1b, 0x4e, 0x0d, 0x05, 0x1b, 0x4e, 0x04, prnDens(), 0x1f, 0x11, 0x0a, 0x1d, 0x76, 0x30, 0x00, bw & 255, bw >> 8, h & 255, h >> 8], foot = [0x1f, 0xf0, 0x05, 0x00, 0x1f, 0xf0, 0x03, 0x00];
+function prnRaster(canvas, modo, dens) {
+  const w = canvas.width, h = canvas.height, full = modo === 'B' || modo === 'C' ? 384 : w, off = Math.floor((full - w) / 2), bw = Math.ceil(full / 8), px = canvas.getContext('2d').getImageData(0, 0, w, h).data, out = new Uint8Array(bw * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, lum = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2], X = x + off; if (px[i + 3] > 20 && lum < 140) out[y * bw + (X >> 3)] |= 0x80 >> (X & 7); }
+  const ras = [0x1d, 0x76, 0x30, 0x00, bw & 255, bw >> 8, h & 255, h >> 8];
+  let head, foot;
+  if (modo === 'C') { head = [0x1b, 0x40, 0x1b, 0x61, 0x01, 0x1f, 0x11, 0x02, 0x04]; foot = [0x1b, 0x64, 0x02]; }
+  else if (modo === 'D') { head = []; foot = [0x1b, 0x64, 0x02]; }
+  else { head = [0x1b, 0x4e, 0x0d, 0x05, 0x1b, 0x4e, 0x04, dens, 0x1f, 0x11, 0x0a]; foot = [0x1f, 0xf0, 0x05, 0x00, 0x1f, 0xf0, 0x03, 0x00]; }
+  head = head.concat(ras);
   const all = new Uint8Array(head.length + out.length + foot.length); all.set(head, 0); all.set(out, head.length); all.set(foot, head.length + out.length); return all;
 }
 const prnMsg = e => e && e.name === 'NoBluetooth' ? 'Este navegador no tiene Bluetooth. Usa Chrome en Android o en computadora.' : e && e.name === 'NotFoundError' ? null : e && e.name === 'NoWritable' ? 'Esa no parece una impresora de etiquetas. Elige otra.' : e && e.name === 'SecurityError' ? 'El Bluetooth está bloqueado. Actívalo y el permiso de ubicación.' : 'No se pudo conectar. Enciende la impresora, cierra la app de Phomemo y vuelve a intentar.';
 async function prnImprimir(canvas) {
   try {
-    const ch = await prnConectar(), data = prnRaster(canvas);
+    const ch = await prnConectar(), data = prnRaster(canvas, prnModo(), prnDens()), conResp = !!ch.properties.write;
     toast('Imprimiendo en ' + PRN.nombre + '…');
-    for (let i = 0; i < data.length; i += 96) { const part = data.slice(i, i + 96); if (ch.writeValueWithoutResponse) await ch.writeValueWithoutResponse(part); else await ch.writeValue(part); await new Promise(r => setTimeout(r, 12)); }
-    toast('Etiqueta enviada a la impresora.');
+    for (let i = 0; i < data.length; i += 100) {
+      const part = data.slice(i, i + 100);
+      if (conResp && ch.writeValueWithResponse) await ch.writeValueWithResponse(part); else if (ch.writeValueWithoutResponse) await ch.writeValueWithoutResponse(part); else await ch.writeValue(part);
+      await new Promise(r => setTimeout(r, conResp ? 8 : 25));
+    }
+    toast('Enviado (' + data.length + ' bytes). Si no sale nada, abre «Si no imprime» y prueba otro modo.');
+    const d = document.getElementById('prn-info'); if (d) d.textContent = 'Conectada: ' + PRN.nombre + ' · ' + PRN.info + ' · modo ' + prnModo() + ' · densidad ' + prnDens() + ' · ' + (conResp ? 'con respuesta' : 'sin respuesta');
   } catch (e) { try { console.error(e); } catch (x) { } PRN.ch = null; const m = prnMsg(e); if (m) toast(m, true); }
 }
+document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.prn) lsSet(t.dataset.prn === 'modo' ? 'tp_modo' : 'tp_dens', t.value); });
+const prnAyudaHTML = () => '<details><summary>Si no imprime</summary><div class="field"><label for="prn-m">Lenguaje de la impresora</label><select id="prn-m" data-prn="modo">' + PRN_MODOS.map(m => '<option value="' + m[0] + '"' + (prnModo() === m[0] ? ' selected' : '') + '>' + esc(m[1]) + '</option>').join('') + '</select></div>' +
+  '<div class="field"><label for="prn-d">Intensidad (1 clara – 15 oscura)</label><select id="prn-d" data-prn="dens">' + Array.from({ length: 15 }, (_, i) => '<option' + (prnDens() === i + 1 ? ' selected' : '') + '>' + (i + 1) + '</option>').join('') + '</select></div>' +
+  '<p class="sub">Prueba un modo, toca «Imprimir directo» y mira si sale. Después de intentar, aquí aparece el informe de la impresora:</p><pre id="prn-info" style="white-space:pre-wrap;font-size:12px">Sin conectar todavía.</pre></details>';
 async function labelPrintBT() { if (LB && LB.canvas) await prnImprimir(LB.canvas); }
 function labelPrint() { if (LB && LB.blob) printBlob(LB.blob); }
 async function labelShare() {
