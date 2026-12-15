@@ -1,0 +1,5 @@
+-- E1.3 (ya aplicada como migración e1_3_configuracion_y_usuarios). Solo registro.
+-- perfiles.activo; es_admin/es_editor/es_miembro exigen activo; config.ajustes; bitacora_admin (solo lectura para administrador).
+-- Reversión:
+--   drop table public.bitacora_admin; alter table public.config drop constraint config_ajustes_objeto; alter table public.config drop column ajustes;
+--   (restaurar es_admin/es_editor/es_miembro sin "and activo") ; alter table public.perfiles drop column activo;
