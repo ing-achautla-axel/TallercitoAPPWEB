@@ -1784,7 +1784,7 @@ async function openLabel(kind) {
       '<p class="pv-tip">Etiqueta de 40 × 30 mm. ' + (kind === 'nota' ? 'El QR guarda el resumen de la nota (se lee sin internet) y el enlace de seguimiento.' : 'El QR abre el seguimiento: estado de la máquina y garantía.') + '</p>' +
       (rev ? '<p class="hint err">El enlace de seguimiento de esta nota está desactivado.</p>' : '') +
       '<details><summary>Texto del QR</summary><pre style="white-space:pre-wrap;font-size:12px">' + esc(r.text) + '</pre></details>';
-    dlg.innerHTML = pvShell(n, body, '<button class="btn primary" data-act="label-dl">' + icon('download') + 'Descargar etiqueta</button>' + (isAdmin() ? '<button class="btn" data-act="label-rev">' + (rev ? 'Reactivar enlace' : 'Desactivar enlace') + '</button>' : '') + '<button class="btn" data-act="label-back">Volver a la nota</button>');
+    dlg.innerHTML = pvShell(n, body, '<button class="btn primary" data-act="label-print">' + icon('tag') + 'Imprimir etiqueta</button><button class="btn" data-act="label-dl">' + icon('download') + 'Descargar</button><button class="btn" data-act="label-share">' + icon('chat') + 'Enviar a la app de la impresora</button>' + (isAdmin() ? '<button class="btn" data-act="label-rev">' + (rev ? 'Reactivar enlace' : 'Desactivar enlace') + '</button>' : '') + '<button class="btn" data-act="label-back">Volver a la nota</button>');
   } catch (e) { try { console.error(e); } catch (x) { } toast('No se pudo crear la etiqueta.', true); }
 }
 async function labelRevocar() {
@@ -1797,11 +1797,29 @@ async function labelDownload() {
   if (!LB || !LB.blob) return;
   try { await saveBlobFile(LB.blob, 'Etiqueta-' + (LB.kind === 'entrega' ? 'entrega-' : '') + LB.n.folio + '.png', 'image/png'); } catch (e) { toast('No se pudo descargar la etiqueta.', true); }
 }
+/* Imprimir: abre el diálogo de impresión del sistema con la etiqueta a 40 × 30 mm sin márgenes (sirve con la Phomemo instalada
+   como impresora, con la app de la impresora o con "Guardar como PDF"). La impresión directa por Bluetooth es el entregable E3.3. */
+function printBlob(blob) {
+  const rd = new FileReader();
+  rd.onload = () => {
+    const f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    f.srcdoc = '<!doctype html><meta charset="utf-8"><style>@page{size:40mm 30mm;margin:0}html,body{margin:0;padding:0}img{display:block;width:40mm;height:30mm;image-rendering:pixelated}</style><img src="' + rd.result + '">';
+    f.onload = () => { const im = f.contentDocument.images[0], go = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('No se pudo abrir la impresión. Descarga la etiqueta.', true); } setTimeout(() => f.remove(), 60000); }; if (im && !im.complete) im.onload = go; else go(); };
+    document.body.appendChild(f);
+  };
+  rd.readAsDataURL(blob);
+}
+function labelPrint() { if (LB && LB.blob) printBlob(LB.blob); }
+async function labelShare() {
+  if (!LB || !LB.blob) return;
+  const file = new File([LB.blob], 'Etiqueta-' + LB.n.folio + '.png', { type: 'image/png' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] }); else toast('Este equipo no puede compartir archivos. Usa Descargar.', true); } catch (e) { }
+}
 async function labelPieza(code) {
   const c = S.catalogo[code]; if (!c) return;
   try {
     const r = Etiqueta.renderPieza({ codigo: code, desc: c.desc, tipo: c.tipo }, { money });
-    const blob = await new Promise(res => r.canvas.toBlob(res, 'image/png')); await saveBlobFile(blob, 'Etiqueta-pieza-' + code + '.png', 'image/png');
+    const blob = await new Promise(res => r.canvas.toBlob(res, 'image/png')); printBlob(blob);
   } catch (e) { toast('No se pudo crear la etiqueta.', true); }
 }
 /* ============ Lector de códigos (E3.5) ============
@@ -2725,6 +2743,8 @@ dlg.addEventListener('click', e => {
   else if (a === 'share-img') pvSheet(true);
   else if (a === 'label') openLabel();
   else if (a === 'label-dl') labelDownload();
+  else if (a === 'label-print') labelPrint();
+  else if (a === 'label-share') labelShare();
   else if (a === 'label-k') openLabel(b.dataset.v);
   else if (a === 'label-rev') labelRevocar();
   else if (a === 'label-pieza') labelPieza(DLG && DLG.codigo);
