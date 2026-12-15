@@ -606,6 +606,41 @@ dialog{border-radius:var(--r-sheet)}
 .look-sw i{display:block}
 .look-sw div{display:flex;gap:4px;padding:6px}
 .look-sw div i{flex:1;border-radius:3px}
+
+/* ===== Movimiento (se apaga con «reducir movimiento» del sistema) ===== */
+@keyframes vIn{from{opacity:0;transform:translateX(var(--dx,0px)) translateY(10px)}to{opacity:1;transform:none}}
+@keyframes cIn{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes dUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes dPop{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}
+@keyframes bFade{from{opacity:0}to{opacity:1}}
+@keyframes tIn{from{opacity:0;transform:translate(-50%,14px) scale(.96)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes icoHop{0%{transform:translateY(0)}35%{transform:translateY(-5px) scale(1.12)}70%{transform:translateY(1px)}100%{transform:none}}
+@keyframes pillIn{from{transform:scaleX(.3);opacity:0}to{transform:none;opacity:1}}
+@keyframes pulseOk{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--brand) 45%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
+@media (prefers-reduced-motion:no-preference){
+  main > section:not([hidden]), .view:not([hidden]){animation:vIn .3s cubic-bezier(.2,.8,.2,1) both}
+  .view:not([hidden]) .card:nth-child(-n+8), main > section:not([hidden]) .card:nth-child(-n+8){animation:cIn .38s cubic-bezier(.2,.8,.2,1) both}
+  .card:nth-child(2){animation-delay:.04s!important}.card:nth-child(3){animation-delay:.08s!important}.card:nth-child(4){animation-delay:.12s!important}.card:nth-child(5){animation-delay:.16s!important}.card:nth-child(n+6){animation-delay:.2s!important}
+  .btn,.icon-btn,.tab,.nav-b,.chip,.ph,.hc{transition:transform .16s cubic-bezier(.2,.8,.2,1),box-shadow .2s,filter .2s,background-color .2s,border-color .2s,color .2s}
+  .btn:active,.icon-btn:active,.tab:active,.nav-b:active,.chip:active{transform:scale(.94)}
+  .btn:hover:not([disabled]),.hc:hover{transform:translateY(-1px)}
+  .btn:hover:not([disabled]):active{transform:scale(.96)}
+  .btn.primary{box-shadow:0 2px 0 color-mix(in srgb,var(--brand) 70%,#000),0 6px 14px -6px color-mix(in srgb,var(--brand) 60%,transparent)}
+  .btn.primary:hover:not([disabled]){box-shadow:0 3px 0 color-mix(in srgb,var(--brand) 70%,#000),0 12px 22px -8px color-mix(in srgb,var(--brand) 70%,transparent)}
+  .btn.primary:active{box-shadow:0 0 0 color-mix(in srgb,var(--brand) 70%,#000)}
+  .tab[aria-current] svg,.nav-b[aria-current] svg{animation:icoHop .45s ease-out}
+  .tab[aria-current]{position:relative}
+  .tab[aria-current]::after{content:"";position:absolute;left:28%;right:28%;top:2px;height:3px;border-radius:3px;background:var(--brand);transform-origin:center;animation:pillIn .3s ease-out both}
+  dialog[open]{animation:dUp .3s cubic-bezier(.2,.8,.2,1)}
+  dialog#dlgC[open]{animation:dPop .22s cubic-bezier(.2,.9,.3,1.2)}
+  dialog[open]::backdrop{animation:bFade .25s ease-out}
+  .toast{animation:tIn .26s cubic-bezier(.2,.9,.3,1.2)}
+  input,select,textarea{transition:border-color .18s,box-shadow .18s}
+  input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 22%,transparent)}
+  .chip[aria-pressed=true],.chip[aria-current]{animation:pulseOk .5s ease-out}
+  .sync-btn:not(.busy):active{transform:rotate(90deg)}
+  @media (hover:hover){.ph:hover,.hc:hover,.card.clic:hover{box-shadow:0 10px 24px -14px rgba(0,0,0,.35)}}
+}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <symbol id="i-nota" viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></symbol>
@@ -1414,6 +1449,7 @@ try { history.replaceState({ v: 'notas', n: 'nueva', d: 0 }, ''); } catch (e) { 
 function go(v, fromPop) {
   if (v === 'stats' && !isAdmin()) v = 'notas';
   if (!fromPop && v !== VIEW) hNavAfter = true;
+  try { const o = ['notas', 'precios', 'clientes', 'taller', 'stats'], d = o.indexOf(v) - o.indexOf(VIEW); document.documentElement.style.setProperty('--dx', (d > 0 ? 36 : d < 0 ? -36 : 0) + 'px'); if (v !== VIEW && navigator.vibrate && !fromPop) navigator.vibrate(8); } catch (e) { }
   hideACs();
   VIEW = v;
   if (hNavAfter) { hNavAfter = false; hNav(); }
