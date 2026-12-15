@@ -1776,12 +1776,14 @@ async function openLabel(kind) {
   try {
     const n = await asegurarToken(Object.assign({}, PV.n, S.notas[PV.n.id] || {})); PV.n = n; kind = kind || 'nota';
     const U = { cname, fmtDate, money, restoDe, garVence: garVence(n) };
-    const r = kind === 'entrega' ? Etiqueta.renderEntrega(n, U) : Etiqueta.render(n, U);
-    LB = { n, kind, canvas: r.canvas, blob: await new Promise(res => r.canvas.toBlob(res, 'image/png')), text: r.text, version: r.version };
-    const url = URL.createObjectURL(LB.blob), rev = n.qrRevocado;
-    const body = '<div class="chips" role="group" aria-label="Tipo de etiqueta"><button class="chip' + (kind === 'nota' ? ' on' : '') + '" data-act="label-k" data-v="nota">Nota</button><button class="chip' + (kind === 'entrega' ? ' on' : '') + '" data-act="label-k" data-v="entrega">Entrega y garantía</button></div>' +
-      '<img class="pv-img" style="image-rendering:pixelated;border:1px solid var(--line);background:#fff;max-width:340px" alt="Etiqueta de la nota ' + esc(n.folio) + '" src="' + url + '">' +
-      '<p class="pv-tip">Etiqueta de 40 × 30 mm. ' + (kind === 'nota' ? 'El QR abre la página de seguimiento: estado, nota completa y garantía.' : 'El QR abre el seguimiento: estado de la máquina y garantía.') + '</p>' +
+    const r = kind === 'entrega' ? Etiqueta.renderEntrega(n, U) : kind === 'texto' ? Etiqueta.renderTexto(n, U) : Etiqueta.render(n, U);
+    const cvs = r.canvases || [r.canvas], blobs = [];
+    for (const c of cvs) blobs.push(await new Promise(res => c.toBlob(res, 'image/png')));
+    LB = { n, kind, canvas: r.canvas, canvases: cvs, blob: blobs[0], blobs, text: r.text, version: r.version };
+    const imgs = blobs.map((bl, i) => '<img class="pv-img" style="image-rendering:pixelated;border:1px solid var(--line);background:#fff;max-width:340px" alt="Etiqueta ' + (i + 1) + ' de la nota ' + esc(n.folio) + '" src="' + URL.createObjectURL(bl) + '">').join('');
+    const rev = n.qrRevocado;
+    const body = '<div class="chips" role="group" aria-label="Tipo de etiqueta"><button class="chip' + (kind === 'nota' ? ' on' : '') + '" data-act="label-k" data-v="nota">Nota con QR</button><button class="chip' + (kind === 'texto' ? ' on' : '') + '" data-act="label-k" data-v="texto">Nota en texto</button><button class="chip' + (kind === 'entrega' ? ' on' : '') + '" data-act="label-k" data-v="entrega">Entrega y garantía</button></div>' + imgs +
+      '<p class="pv-tip">Etiqueta de 40 × 30 mm. ' + (kind === 'nota' ? 'El QR abre la página de seguimiento (necesita internet en el teléfono del cliente).' : kind === 'texto' ? 'Trae la nota completa escrita: sirve sin internet y sin teléfono del cliente.' + (blobs.length > 1 ? ' Son ' + blobs.length + ' etiquetas.' : '') : 'El QR abre el seguimiento: estado de la máquina y garantía.') + '</p>' +
       (rev ? '<p class="hint err">El enlace de seguimiento de esta nota está desactivado.</p>' : '') +
       prnAyudaHTML() + '<details><summary>Texto del QR</summary><pre style="white-space:pre-wrap;font-size:12px">' + esc(r.text) + '</pre></details>';
     dlg.innerHTML = pvShell(n, body, ('bluetooth' in navigator ? '<button class="btn primary" data-act="label-bt">' + icon('tag') + 'Imprimir directo (Bluetooth)</button><button class="btn" data-act="label-print">Imprimir con el sistema</button>' : '<button class="btn primary" data-act="label-print">' + icon('tag') + 'Imprimir etiqueta</button>') + '<button class="btn" data-act="label-dl">' + icon('download') + 'Descargar</button><button class="btn" data-act="label-share">' + icon('chat') + 'Enviar a la app de la impresora</button>' + (isAdmin() ? '<button class="btn" data-act="label-rev">' + (rev ? 'Reactivar enlace' : 'Desactivar enlace') + '</button>' : '') + '<button class="btn" data-act="label-back">Volver a la nota</button>');
@@ -1795,19 +1797,17 @@ async function labelRevocar() {
 }
 async function labelDownload() {
   if (!LB || !LB.blob) return;
-  try { await saveBlobFile(LB.blob, 'Etiqueta-' + (LB.kind === 'entrega' ? 'entrega-' : '') + LB.n.folio + '.png', 'image/png'); } catch (e) { toast('No se pudo descargar la etiqueta.', true); }
+  try { for (let i = 0; i < LB.blobs.length; i++) await saveBlobFile(LB.blobs[i], 'Etiqueta-' + ({ entrega: 'entrega-', texto: 'texto-' }[LB.kind] || '') + LB.n.folio + (LB.blobs.length > 1 ? '-' + (i + 1) : '') + '.png', 'image/png'); } catch (e) { toast('No se pudo descargar la etiqueta.', true); }
 }
 /* Imprimir: abre el diálogo de impresión del sistema con la etiqueta a 40 × 30 mm sin márgenes (sirve con la Phomemo instalada
    como impresora, con la app de la impresora o con "Guardar como PDF"). La impresión directa por Bluetooth es el entregable E3.3. */
-function printBlob(blob) {
-  const rd = new FileReader();
-  rd.onload = () => {
-    const f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
-    f.srcdoc = '<!doctype html><meta charset="utf-8"><style>@page{size:40mm 30mm;margin:0}html,body{margin:0;padding:0}img{display:block;width:40mm;height:30mm;image-rendering:pixelated}</style><img src="' + rd.result + '">';
-    f.onload = () => { const im = f.contentDocument.images[0], go = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('No se pudo abrir la impresión. Descarga la etiqueta.', true); } setTimeout(() => f.remove(), 60000); }; if (im && !im.complete) im.onload = go; else go(); };
-    document.body.appendChild(f);
-  };
-  rd.readAsDataURL(blob);
+async function printBlob(blob) {
+  const blobs = Array.isArray(blob) ? blob : [blob], urls = [];
+  for (const b of blobs) urls.push(await new Promise(res => { const rd = new FileReader(); rd.onload = () => res(rd.result); rd.readAsDataURL(b); }));
+  const f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  f.srcdoc = '<!doctype html><meta charset="utf-8"><style>@page{size:40mm 30mm;margin:0}html,body{margin:0;padding:0}img{display:block;width:40mm;height:30mm;image-rendering:pixelated;page-break-after:always}</style>' + urls.map(u => '<img src="' + u + '">').join('');
+  f.onload = () => { const ims = Array.from(f.contentDocument.images), go = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('No se pudo abrir la impresión. Descarga la etiqueta.', true); } setTimeout(() => f.remove(), 60000); }; if (ims.some(i => !i.complete)) setTimeout(go, 400); else go(); };
+  document.body.appendChild(f);
 }
 /* ============ Impresión directa por Bluetooth (E3.3, Phomemo M110) ============
    Usa Web Bluetooth (Chrome en Android o computadora; no existe en iPhone). Funciona sin internet. Se pide elegir la impresora una vez
@@ -1873,12 +1873,12 @@ const prnAyudaHTML = () => '<details><summary>Si no imprime</summary><div class=
   '<div class="field"><label for="prn-d">Intensidad (1 clara – 15 oscura)</label><select id="prn-d" data-prn="dens">' + Array.from({ length: 15 }, (_, i) => '<option' + (prnDens() === i + 1 ? ' selected' : '') + '>' + (i + 1) + '</option>').join('') + '</select></div>' +
   '<div class="field"><label for="prn-p">Tamaño de paquete (si falla, usa 20)</label><select id="prn-p" data-prn="pkt">' + [20, 100, 180, 500].map(v => '<option' + (prnPkt() === v ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div>' +
   '<p class="sub">Prueba un modo, toca «Imprimir directo» y mira si sale. Después de intentar, aquí aparece el informe de la impresora:</p><pre id="prn-info" style="white-space:pre-wrap;font-size:12px">Sin conectar todavía.</pre></details>';
-async function labelPrintBT() { if (LB && LB.canvas) await prnImprimir(LB.canvas); }
-function labelPrint() { if (LB && LB.blob) printBlob(LB.blob); }
+async function labelPrintBT() { if (LB && LB.canvases) for (const c of LB.canvases) { await prnImprimir(c); if (!PRN.ch) break; await new Promise(r => setTimeout(r, 1500)); } }
+function labelPrint() { if (LB && LB.blobs) printBlob(LB.blobs); }
 async function labelShare() {
   if (!LB || !LB.blob) return;
-  const file = new File([LB.blob], 'Etiqueta-' + LB.n.folio + '.png', { type: 'image/png' });
-  try { if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] }); else toast('Este equipo no puede compartir archivos. Usa Descargar.', true); } catch (e) { }
+  const file = LB.blobs.map((bl, i) => new File([bl], 'Etiqueta-' + LB.n.folio + (LB.blobs.length > 1 ? '-' + (i + 1) : '') + '.png', { type: 'image/png' }));
+  try { if (navigator.canShare && navigator.canShare({ files: file })) await navigator.share({ files: file }); else toast('Este equipo no puede compartir archivos. Usa Descargar.', true); } catch (e) { }
 }
 async function labelPieza(code) {
   const c = S.catalogo[code]; if (!c) return;
