@@ -514,6 +514,8 @@ body{font-style:italic}
 
 .top .ghost-w[data-act="look"]{display:none}.look-in{display:inline-flex}
 @media (min-width:431px){.top .ghost-w[data-act="look"]{display:inline-flex}.look-in{display:none}}
+#tl-tabs{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
+#tl-tabs button{min-height:38px;font-size:14px;padding:0 6px}
 /* Selector de apariencia */
 .look-opts{display:grid;gap:10px}
 .look-opt{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:center;text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:var(--r);padding:10px}
@@ -2641,8 +2643,8 @@ const nowHM = () => { const d = new Date(); return pad(d.getHours(), 2) + ':' + 
 const vencidaN = n => { const f = String(n.entregaFecha || '').slice(0, 10); if (!f) return false; const t = todayISO(); return f < t || (f === t && n.entregaHora && String(n.entregaHora).slice(0, 5) < nowHM()); };
 const enTaller = () => notasList().filter(n => estOf(n) === 'proceso' && (n.maquinas || []).length).sort((a, b) => String(a.entregaFecha || '9999').localeCompare(String(b.entregaFecha || '9999')) || String(a.folio).localeCompare(String(b.folio)));
 function renderTaller() {
-  $('#tl-tabs').innerHTML = [['prod', 'Producción'], ['gar', 'Garantías'], ['caja', 'Caja']].concat(isAdmin() ? [['ven', 'Ventas'], ['inv', 'Inventario'], ['fin', 'Finanzas']] : []).map(t => '<button type="button" data-act="tl-tab" data-v="' + t[0] + '" aria-pressed="' + (TL.tab === t[0]) + '">' + t[1] + '</button>').join('');
-  if (TL.tab === 'gar') renderGar(); else if (TL.tab === 'ven' && isAdmin()) renderVentas(); else if (TL.tab === 'inv' && isAdmin()) renderInv(); else if (TL.tab === 'fin' && isAdmin()) renderFin(); else if (TL.tab === 'caja') renderCaja(); else renderProd();
+  $('#tl-tabs').innerHTML = [['prod', 'Producción'], ['gar', 'Garantías'], ['caja', 'Caja']].concat(isAdmin() ? [['tab', 'Tablero'], ['ven', 'Ventas'], ['inv', 'Inventario'], ['fin', 'Finanzas']] : []).map(t => '<button type="button" data-act="tl-tab" data-v="' + t[0] + '" aria-pressed="' + (TL.tab === t[0]) + '">' + t[1] + '</button>').join('');
+  if (TL.tab === 'gar') renderGar(); else if (TL.tab === 'tab' && isAdmin()) renderTablero(); else if (TL.tab === 'ven' && isAdmin()) renderVentas(); else if (TL.tab === 'inv' && isAdmin()) renderInv(); else if (TL.tab === 'fin' && isAdmin()) renderFin(); else if (TL.tab === 'caja') renderCaja(); else renderProd();
 }
 function renderProd() {
   const all = enTaller(), ro = !canEdit(), et = etapas().filter(e => e.id !== 'entregado'), nv = all.filter(vencidaN).length;
@@ -2980,6 +2982,33 @@ function renderGar() {
   $('#tl-body').innerHTML = '<div class="seg" role="group" aria-label="Ver garantías"><button type="button" data-act="gar-ver" data-v="vigentes" aria-pressed="' + (ver === 'vigentes') + '">Vigentes ' + L.vig.length + '</button><button type="button" data-act="gar-ver" data-v="vencidas" aria-pressed="' + (ver === 'vencidas') + '">Vencidas ' + L.ven.length + '</button></div>' +
     (L.pen.length ? '<p class="sub">' + L.pen.length + (L.pen.length === 1 ? ' nota con garantía espera' : ' notas con garantía esperan') + ' su entrega para activarse.</p>' : '') +
     (lista.length ? lista.map(card).join('') : '<div class="card"><span class="sub">' + (ver === 'vencidas' ? 'No hay garantías vencidas.' : 'No hay garantías vigentes. Elige un plazo de garantía en la nota y se activa al entregarla.') + '</span></div>');
+}
+/* ============ Tablero de indicadores (E5.4, solo administrador) ============ */
+function renderTablero() {
+  const hoy = todayISO(), meses = []; for (let i = 5; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); meses.push(isoOf(d).slice(0, 7)); }
+  const ven = {}, cob = {}, cnt = {}; meses.forEach(m => { ven[m] = 0; cob[m] = 0; cnt[m] = 0; });
+  let porCobrar = 0, nSaldo = 0; const serv = {}, clientes = {};
+  notasList().forEach(n => {
+    const m = mesDe(n.fecha); if (m in ven) { ven[m] += +n.total || 0; cnt[m]++; }
+    (n.pagos || []).forEach(p => { const pm = mesDe(p.fecha); if (pm in cob) cob[pm] += +p.monto || 0; });
+    const r = restoDe(n.total, n.pagos); if (r > 0) { porCobrar += r; nSaldo++; }
+    if (m in ven) { const its = []; (n.maquinas || []).forEach(x => (x.items || []).forEach(i => its.push(i))); (n.sueltos || []).forEach(i => its.push(i)); its.forEach(i => { if (i.tipo === 'S') serv[i.desc] = (serv[i.desc] || 0) + (+i.cant || 0); }); }
+    const k = cname(n); if (m in ven) clientes[k] = (clientes[k] || 0) + (+n.total || 0);
+  });
+  const vm = Object.keys(S.ventas_maquinas).map(id => S.ventas_maquinas[id]).filter(v => v.estado === 'activa').map(v => vmCalc(v)), vmSaldo = vm.reduce((a, c) => a + Math.max(0, c.saldo), 0), vmAtr = vm.filter(c => c.atraso > 0.5).length;
+  const gl = garLista(), por7 = gl.vig.filter(x => x.dias <= 7).length;
+  let bajos = 0; invCat().forEach(c => { const k = kardex(c.codigo); if (k && invMin(c.codigo) > 0 && k.qty <= invMin(c.codigo)) bajos++; });
+  const mesA = meses[5], f = finCalc(mesA), ant = ven[meses[4]] || 0, dif = ant > 0 ? Math.round((ven[mesA] - ant) / ant * 100) : null;
+  const mx = Math.max(1, ...meses.map(m => Math.max(ven[m], cob[m]))), W = 300, H = 120, bw = 16, gx = (W - 6 * (bw * 2 + 6)) / 7;
+  const MN = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const bars = meses.map((m, i) => { const x = gx + i * (bw * 2 + 6 + gx), h1 = Math.round(ven[m] / mx * (H - 4)), h2 = Math.round(cob[m] / mx * (H - 4));
+    return '<rect x="' + x + '" y="' + (H - h1) + '" width="' + bw + '" height="' + h1 + '" rx="2" fill="var(--gold)"><title>Ventas ' + esc(money(ven[m])) + '</title></rect><rect x="' + (x + bw + 2) + '" y="' + (H - h2) + '" width="' + bw + '" height="' + h2 + '" rx="2" fill="var(--brand)"><title>Cobrado ' + esc(money(cob[m])) + '</title></rect><text x="' + (x + bw) + '" y="' + (H + 14) + '" text-anchor="middle" font-size="10" fill="var(--muted)">' + MN[+m.slice(5) - 1] + '</text>'; }).join('');
+  const top = (o, n) => Object.keys(o).sort((a, b) => o[b] - o[a]).slice(0, n);
+  $('#tl-body').innerHTML = '<div class="card"><span class="lbl">Este mes</span><div class="kpis"><div class="kpi"><b class="num">' + esc(money(ven[mesA])) + '</b><span>Ventas' + (dif == null ? '' : ' · ' + (dif >= 0 ? '+' : '') + dif + '% vs mes anterior') + '</span></div><div class="kpi"><b class="num">' + esc(money(cob[mesA])) + '</b><span>Cobrado</span></div><div class="kpi"><b class="num">' + esc(money(f.util)) + '</b><span>Utilidad</span></div><div class="kpi"><b class="num">' + cnt[mesA] + '</b><span>Notas · ticket ' + esc(money(cnt[mesA] ? ven[mesA] / cnt[mesA] : 0)) + '</span></div></div></div>' +
+    '<div class="card"><span class="lbl">Últimos 6 meses</span><svg viewBox="0 0 ' + W + ' ' + (H + 20) + '" width="100%" role="img" aria-label="Ventas y cobrado por mes">' + bars + '</svg><div class="sub"><span style="color:var(--gold)">■</span> Ventas · <span style="color:var(--brand)">■</span> Cobrado</div></div>' +
+    '<div class="card"><span class="lbl">Saldos y atención</span><div class="row between"><span>Por cobrar en notas (' + nSaldo + ')</span><b class="num">' + esc(money(porCobrar)) + '</b></div><div class="row between"><span>Por cobrar en máquinas en abonos (' + vm.length + ')</span><b class="num">' + esc(money(vmSaldo)) + '</b></div><div class="row between"><span>Abonos de máquinas atrasados</span><b class="num">' + vmAtr + '</b></div><div class="row between"><span>Garantías que vencen en 7 días</span><b class="num">' + por7 + '</b></div><div class="row between"><span>Artículos bajo el mínimo</span><b class="num">' + bajos + '</b></div></div>' +
+    '<div class="card"><span class="lbl">Lo que más se hace (6 meses)</span>' + (top(serv, 5).map(k => '<div class="row between"><span>' + esc(k) + '</span><b class="num">' + serv[k] + '</b></div>').join('') || '<span class="sub">Sin datos todavía.</span>') + '</div>' +
+    '<div class="card"><span class="lbl">Mejores clientes (6 meses)</span>' + (top(clientes, 5).map(k => '<div class="row between"><span>' + esc(k) + '</span><b class="num">' + esc(money(clientes[k])) + '</b></div>').join('') || '<span class="sub">Sin datos todavía.</span>') + '</div>';
 }
 /* ============ Finanzas: gastos y utilidad del mes (E5.1, solo administrador) ============ */
 const GASTO_CAT = ['Renta', 'Luz y agua', 'Teléfono e internet', 'Refacciones y compras', 'Herramienta', 'Transporte', 'Publicidad', 'Sueldos', 'Otro'];

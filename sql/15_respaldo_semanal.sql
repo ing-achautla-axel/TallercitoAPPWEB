@@ -1,0 +1,4 @@
+-- E0.4 Respaldo semanal: copia de las tablas a schema respaldo (domingo 3:00 a.m. hora de México), se conservan 8 semanas.
+-- Restaurar una fila: insert into public.notas select * from respaldo.notas_AAAAMMDD where id = '...';
+-- Reversible: select cron.unschedule('respaldo-semanal'); drop function respaldo.hacer_respaldo();
+-- (la definición completa está en la migración e0_4_respaldo_semanal)
