@@ -290,6 +290,7 @@ dialog::backdrop{background:rgba(15,15,15,.6)}
 .pk-list{display:flex;flex-direction:column;gap:8px}
 .pk-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface-2);border-radius:12px;padding:8px 12px 8px 8px;min-height:64px}
 .pk-row:hover{border-color:var(--brand)}
+.pk-row.on{border-color:var(--brand);background:#fff;box-shadow:0 0 0 2px var(--brand) inset}.pk-row .pr{margin-left:auto;font-weight:700;white-space:nowrap}#ex-list{display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow:auto;margin:6px 0}
 .pk-row .th{width:52px;height:52px;border-radius:9px;background:var(--surface);overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;color:var(--faint);font:700 16px var(--f-display)}
 .pk-row .th img{width:100%;height:100%;object-fit:cover}
 .pk-row .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
@@ -1461,7 +1462,7 @@ dlg.addEventListener('input', e => {
   if (DLG && DLG.type === 'client' && t.dataset.d) { setBind(t); if (t.dataset.ac) showAC(t); return; }
   if (DLG && DLG.type === 'taller' && t.dataset.d) { DLG.vals[t.dataset.d] = t.value; }
   if (DLG && DLG.type === 'ajustes' && t.dataset.a) { ajBind(t); }
-  if (DLG && DLG.type === 'extra' && t.dataset.x) { DLG[t.dataset.x] = t.value; }
+  if (DLG && DLG.type === 'extra' && t.dataset.x) { DLG[t.dataset.x] = t.value; if (t.dataset.x === 'q') renderExtra(); }
 });
 dlg.addEventListener('focusin', e => { const t = e.target; if (DLG && DLG.type === 'client' && t.dataset && t.dataset.ac) showAC(t); });
 dlg.addEventListener('focusout', e => { const t = e.target; if (t.dataset && t.dataset.ac) { const ul = t.parentElement.querySelector('.ac'); if (ul) setTimeout(() => { ul.hidden = true; }, 120); } });
@@ -2618,19 +2619,38 @@ function avisoWA(id) {
 function openExtra(id) {
   const n = S.notas[id]; if (!n || !canEdit()) return;
   const ms = (n.maquinas || []);
-  openDlg('extra', dlgShell('Extra o cambio · Nota ' + n.folio, '<p class="sub">Una pieza o trabajo que se agrega mientras la máquina está en el taller. Se suma al total de la nota.</p>' +
+  openDlg('extra', dlgShell('Extra o cambio · Nota ' + n.folio, '<p class="sub">Elige el servicio, la refacción o el accesorio de la lista. Se agrega a la nota con su precio y su costo, y se suma al total.</p>' +
     (ms.length > 1 ? '<div class="field"><label for="ex-m">Máquina</label><select id="ex-m" data-x="mi">' + ms.map((m, i) => '<option value="' + i + '">' + esc(maqNom(m)) + '</option>').join('') + '</select></div>' : '') +
-    '<div class="field"><label for="ex-d">Descripción</label><input id="ex-d" data-x="desc" autocomplete="off" placeholder="Ej. cambio de motor"></div>' +
-    '<div class="head-grid"><div class="field"><label for="ex-c">Cantidad</label><input id="ex-c" data-x="cant" inputmode="numeric" value="1"></div><div class="field"><label for="ex-p">Precio</label><input id="ex-p" data-x="precio" inputmode="decimal" placeholder="$0"></div></div>',
-    '<button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="extra-save">Agregar a la nota</button>'), { id, mi: 0, desc: '', cant: '1', precio: '' });
+    '<div class="field searchbox"><label for="ex-q">Buscar en la lista</label><input id="ex-q" type="search" data-x="q" autocomplete="off" placeholder="Nombre o código"></div>' +
+    '<div id="ex-chips" class="chips" role="group" aria-label="Tipo"></div><div id="ex-list" class="pk-list"></div><div id="ex-sel"></div>',
+    '<button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="extra-save">Agregar a la nota</button>'),
+    { id, mi: 0, q: '', cat: 'all', sel: '', manual: false, desc: '', cant: '1', precio: '' });
+  renderExtra();
+}
+function renderExtra() {
+  const X = DLG; if (!X || X.type !== 'extra') return;
+  const q = norm(X.q), all = catalogoList();
+  const cnt = t => all.filter(c => t === 'all' || c.tipo === t).length;
+  $('#ex-chips').innerHTML = [['all', 'Todo'], ['S', 'Servicios'], ['A', 'Accesorios'], ['R', 'Refacciones'], ['C', 'Costos']].map(c => '<button type="button" class="chip' + (X.cat === c[0] ? ' on' : '') + '" data-act="ex-cat" data-v="' + c[0] + '">' + c[1] + ' <span class="ct">' + cnt(c[0]) + '</span></button>').join('');
+  let items = all.filter(c => X.cat === 'all' || c.tipo === X.cat);
+  if (q) items = items.filter(c => norm(c.desc).includes(q) || norm(c.codigo).includes(q));
+  items.sort((a, b) => a.codigo.localeCompare(b.codigo));
+  const rows = items.slice(0, 40).map(c => '<button type="button" class="pk-row' + (X.sel === c.codigo ? ' on' : '') + '" data-act="ex-pick" data-code="' + esc(c.codigo) + '"><span class="th">' + (c.foto ? '<img alt="" src="' + c.foto + '">' : esc(c.tipo === 'S' ? 'ET' : c.tipo)) + '</span><span class="t"><b>' + esc(c.desc) + '</b><span class="code">' + esc(c.codigo) + ' · ' + esc(TIPO_CORTO[c.tipo] || '') + '</span></span><span class="pr num">' + esc(money(c.precio)) + '</span></button>').join('');
+  $('#ex-list').innerHTML = (rows || '<p class="sub" style="padding:8px 2px">' + (all.length ? 'Nada coincide con tu búsqueda.' : 'Aún no hay artículos en la lista.') + '</p>') + (items.length > 40 ? '<p class="sub">Hay más resultados: escribe para acotar.</p>' : '') +
+    '<button type="button" class="pk-row" data-act="ex-manual"><span class="th">' + icon('plus') + '</span><span class="t"><b>' + (X.q.trim() ? 'Agregar «' + esc(X.q.trim()) + '» a mano' : 'Escribir a mano') + '</b><span class="code">Sin código, tú pones el precio</span></span></button>';
+  const c = X.sel && S.catalogo[X.sel];
+  $('#ex-sel').innerHTML = c ? '<div class="card" style="margin-top:10px"><b>' + esc(c.desc) + '</b><div class="sub">' + esc(X.sel) + ' · ' + esc(TIPO[c.tipo] || '') + '</div><div class="head-grid"><div class="field"><label for="ex-c">Cantidad</label><input id="ex-c" data-x="cant" inputmode="numeric" value="' + esc(X.cant) + '"></div><div class="field"><label for="ex-p">Precio</label><input id="ex-p" data-x="precio" inputmode="decimal" value="' + esc(X.precio) + '"' + (isAdmin() ? '' : ' disabled') + '></div></div></div>'
+    : X.manual ? '<div class="card" style="margin-top:10px"><div class="field"><label for="ex-d">Descripción</label><input id="ex-d" data-x="desc" autocomplete="off" value="' + esc(X.desc) + '" placeholder="Ej. cambio de motor"></div><div class="head-grid"><div class="field"><label for="ex-c">Cantidad</label><input id="ex-c" data-x="cant" inputmode="numeric" value="' + esc(X.cant) + '"></div><div class="field"><label for="ex-p">Precio</label><input id="ex-p" data-x="precio" inputmode="decimal" value="' + esc(X.precio) + '" placeholder="$0"></div></div></div>' : '';
 }
 async function guardarExtra() {
   const D2 = DLG, n = S.notas[D2.id]; if (!n) return;
-  const desc = String(D2.desc).trim(), cant = +D2.cant, precio = num(D2.precio);
+  const cat = D2.sel && S.catalogo[D2.sel], cant = +D2.cant;
+  if (!cat && !D2.manual) { toast('Elige un artículo de la lista o escribe uno a mano.', true); return; }
+  const desc = cat ? cat.desc : String(D2.desc).trim(), precio = cat && !isAdmin() ? +cat.precio : num(D2.precio);
   if (!desc) { toast('Escribe qué se agrega.', true); return; }
   if (!(cant > 0)) { toast('La cantidad debe ser mayor a 0.', true); return; }
-  if (!(precio >= 0) || String(D2.precio).trim() === '') { toast('Escribe el precio.', true); return; }
-  const doc = clone(n), it = { codigo: '', desc, cant, precio, costo: 0, tipo: 'R', extra: true };
+  if (!(precio >= 0) || (!cat && String(D2.precio).trim() === '')) { toast('Escribe el precio.', true); return; }
+  const doc = clone(n), it = cat ? { k: uid('i'), codigo: D2.sel, desc, cant, precio, costo: cat.costo || 0, tipo: cat.tipo, extra: true } : { k: uid('i'), codigo: '', desc, cant, precio, costo: 0, tipo: 'R', extra: true };
   if ((doc.maquinas || []).length) { const m = doc.maquinas[Math.min(+D2.mi || 0, doc.maquinas.length - 1)]; m.items = (m.items || []).concat([it]); } else doc.sueltos = (doc.sueltos || []).concat([it]);
   const tot = []; (doc.maquinas || []).forEach(m => (m.items || []).forEach(i => tot.push(i))); (doc.sueltos || []).forEach(i => tot.push(i));
   doc.total = Math.round(tot.reduce((a, i) => a + (+i.cant || 0) * (+i.precio || 0), 0) * 100) / 100; doc.actualizadoEn = Date.now();
@@ -2823,6 +2843,9 @@ dlg.addEventListener('click', e => {
   else if (a === 'pv-pdf') pvExport('pdf');
   else if (a === 'pv-xlsx') pvExport('xlsx');
   else if (a === 'extra-save' && DLG && DLG.type === 'extra') guardarExtra();
+  else if (a === 'ex-cat' && DLG && DLG.type === 'extra') { DLG.cat = b.dataset.v; renderExtra(); }
+  else if (a === 'ex-pick' && DLG && DLG.type === 'extra') { const c = S.catalogo[b.dataset.code]; if (c) { DLG.sel = b.dataset.code; DLG.manual = false; DLG.precio = String(c.precio); DLG.cant = '1'; renderExtra(); } }
+  else if (a === 'ex-manual' && DLG && DLG.type === 'extra') { DLG.sel = ''; DLG.manual = true; if (DLG.q.trim() && !DLG.desc) DLG.desc = DLG.q.trim(); renderExtra(); }
   else if (a === 'pv-share') shareImg();
   else if (a === 'wa-chat') waChat();
   else if (a === 'copy-text') copyText();
