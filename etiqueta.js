@@ -10,6 +10,15 @@
   var CF = '"Barlow Condensed", Arial Narrow, sans-serif', BF = 'Barlow, Arial, sans-serif';
   function cut(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
   function fit(x, s, font, maxW) { x.font = font; if (x.measureText(s).width <= maxW) return s; while (s.length > 1 && x.measureText(s + '…').width > maxW) s = s.slice(0, -1); return s + '…'; }
+  var BR = null; /* logo de la marca de la primera máquina (si hay); se dibuja en blanco y negro a la derecha del encabezado */
+  function brandOf(n, U) { var i, m = (n && n.maquinas) || []; for (i = 0; i < m.length; i++) { var im = U && U.brandImg ? U.brandImg(m[i].marca) : null; if (im) return im; } return null; }
+  function brandMark(x, im, bx, by, bw, bh) {
+    var k = Math.min(bw / im.naturalWidth, bh / im.naturalHeight), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
+    var c = document.createElement('canvas'); c.width = w; c.height = h; var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h);
+    var d = g.getImageData(0, 0, w, h), a = d.data, i, v;
+    for (i = 0; i < a.length; i += 4) { v = 0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2] < 175 ? 0 : 255; a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = 255; }
+    g.putImageData(d, 0, 0); x.drawImage(c, bx + bw - w, by + Math.round((bh - h) / 2));
+  }
   function logo(x, px, py, w) { if (LOGO_OK) x.drawImage(LOGO, px, py, w, Math.round(w * LOGO_R)); return Math.round(w * LOGO_R); }
   function blank() { var c = document.createElement('canvas'); c.width = W; c.height = H; var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.fillStyle = '#000'; x.textBaseline = 'top'; return { c: c, x: x }; }
   function linkFor(n) {
@@ -41,7 +50,8 @@
   function header(x, titulo) {
     var lh = logo(x, MX, MY, 54);
     x.font = '700 15px ' + CF; x.fillText('EL TALLERCITO', MX + 60, MY, CW - 60);
-    x.font = '700 30px ' + CF; x.fillText(titulo, MX + 60, MY + 14, CW - 60);
+    x.font = '700 30px ' + CF; x.fillText(titulo, MX + 60, MY + 14, BR ? CW - 60 - 104 : CW - 60);
+    if (BR) brandMark(x, BR, W - MX - 100, MY + 10, 100, 34);
     var y = MY + Math.max(lh, 44) + 2; x.fillRect(MX, y, CW, 2); return y + 7;
   }
   /* QR a la izquierda (máx. 128 px) bajo el encabezado; los datos van a la derecha y el nombre del cliente debajo, en su propio renglón. */
@@ -55,7 +65,7 @@
     x.font = '700 22px ' + CF; x.fillText(fit(x, U.cname(n), '700 22px ' + CF, CW), MX, y, CW); return y;
   }
   function renderLabel(n, U) {
-    var b = blank(), x = b.x, r = labelQR(n, U), y0 = header(x, 'N.º ' + n.folio), f = frame(x, r.qr, y0), y = f.top + 2;
+    BR = brandOf(n, U); var b = blank(), x = b.x, r = labelQR(n, U), y0 = header(x, 'N.º ' + n.folio), f = frame(x, r.qr, y0), y = f.top + 2;
     x.font = '600 14px ' + BF; x.fillText(U.fmtDate(n.fecha, { day: 'numeric', month: 'short', year: 'numeric' }), f.tx, y, f.tw);
     var resta = U.restoDe(n.total || 0, n.pagos);
     x.fillText('Total ' + U.money(n.total), f.tx, y + 22, f.tw);
@@ -65,7 +75,7 @@
     return { canvas: b.c, text: r.text, version: r.qr.version };
   }
   function renderEntrega(n, U) {
-    var fmtDate = U.fmtDate, lk = linkFor(n) || ('N.º ' + n.folio), b = blank(), x = b.x, qr = QR.encode(lk, 'M'), y0 = header(x, 'N.º ' + n.folio), f = frame(x, qr, y0), y = f.top + 2;
+    BR = brandOf(n, U); var fmtDate = U.fmtDate, lk = linkFor(n) || ('N.º ' + n.folio), b = blank(), x = b.x, qr = QR.encode(lk, 'M'), y0 = header(x, 'N.º ' + n.folio), f = frame(x, qr, y0), y = f.top + 2;
     x.font = '600 13px ' + BF;
     x.fillText(n.entregadoEn ? 'Entregada ' + fmtDate(n.entregadoEn, { day: 'numeric', month: 'short' }) : 'En el taller', f.tx, y, f.tw);
     x.font = '700 14px ' + BF; y += 22;
@@ -128,6 +138,7 @@
   }
   /* Etiqueta de pieza o refacción: código y descripción (el QR lleva solo el código para el lector). */
   function renderPieza(p, U) {
+    BR = null;
     var b = blank(), x = b.x, qr = QR.encode(String(p.codigo), 'M'), y0 = header(x, fit(x, String(p.codigo), '700 30px ' + CF, CW - 60)), f = frame(x, qr, y0);
     x.font = '700 30px ' + CF;
     x.font = '600 14px ' + BF; x.fillText(({ S: 'Servicio', A: 'Accesorio', R: 'Refacción', C: 'Consumible' })[p.tipo] || '', f.tx, f.top + 2, f.tw);

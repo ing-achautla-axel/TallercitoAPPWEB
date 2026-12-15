@@ -569,6 +569,9 @@ dialog{border-radius:var(--r-sheet)}
 .ac li:active{background:var(--surface-2)}
 .ac li:hover:not(.hi){background:none}
 .mc .bl,.mrow .bl,.chip .bl{width:20px;height:20px;border-radius:5px;font-size:12px}
+.dsel{display:grid;grid-template-columns:.9fr 1.6fr 1.1fr;gap:6px}
+.dsel select{padding-left:10px;padding-right:4px;min-width:0;text-overflow:clip}
+.field:has(>.dsel),.field:has(>.dsel) label{grid-column:1/-1}
 /* ---------- Apariencia: tres diseños (data-skin) × modo claro/oscuro (data-theme). El modo se resuelve en JS y siempre queda escrito en <html>. ---------- */
 :root[data-skin="moderno"]{--r:12px;--shadow:none}
 :root[data-skin="moderno"][data-theme="light"]{--bg:#EDF0F4;--surface:#FFFFFF;--surface-2:#F4F6F9;--fg:#17202B;--muted:#4B5A6B;--faint:#7C8997;--line:#DAE0E7;--head:#212E3D;--navy:#212E3D;--brand:#CF312C;--brand-soft:#FBE8E7;--gold:#5D7085;--gold-ink:#2E3D4E;--gold-soft:#E5EAF0;--st-ent-bg:#212E3D;--folio:#CF312C;--grid:#E3E8EE;--axis:#C9D1DA}
@@ -778,7 +781,7 @@ dialog{border-radius:var(--r-sheet)}
 
 <script src="config.js"></script>
 <script src="qr.js?v=20261215c"></script>
-<script src="etiqueta.js?v=20261215c"></script>
+<script src="etiqueta.js?v=20261215d"></script>
 <script>
 (function(){
 'use strict';
@@ -978,7 +981,7 @@ const etapaDe = n => { if (estOf(n) === 'entregado') return 'entregado'; const e
 const etapaNom = id => { const e = etapas().find(x => x.id === id); return e ? e.nombre : id; };
 const histAdd = (n, e) => (n.etapaHist || []).concat([{ e, t: new Date().toISOString(), q: (SESSION && SESSION.nombre) || '' }]).slice(-50);
 const esTablet = () => Math.min(screen.width || 0, screen.height || 0) >= 600;
-const bloqueFolios = () => { const f = AJ().folios || {}, v = Math.round(+(esTablet() ? f.tablet : f.celular)); return v >= 5 && v <= 50 ? v : 20; };
+const bloqueFolios = () => { const f = AJ().folios || {}, v = Math.round(+(esTablet() ? f.tablet : f.celular)); return v >= 5 && v <= 50 ? v : (esTablet() ? 50 : 10); };
 const datosMovilesOk = () => { if (AJ().datos_moviles !== false) return true; const c = navigator.connection; return !(c && c.type === 'cellular'); };
 
 /* ---- Almacén local (IndexedDB; respaldo localStorage) ---- */
@@ -1936,7 +1939,8 @@ async function openLabel(kind) {
   try {
     if (!window.Etiqueta || !Etiqueta.renderTexto) { toast('La app se está actualizando. Cierra y vuelve a abrir la app.', true); return; }
     const n = await asegurarToken(Object.assign({}, PV.n, S.notas[PV.n.id] || {})); PV.n = n; kind = kind || 'nota';
-    const U = { cname, fmtDate, money, restoDe, garVence: garVence(n) };
+    try { await Promise.race([loadBrandImgs((n.maquinas || []).map(m => m.marca)), new Promise(r => setTimeout(r, 1200))]); } catch (e) { }
+    const U = { cname, fmtDate, money, restoDe, garVence: garVence(n), brandImg: m => BRAND_IMG[brandKey(m)] || null };
     const r = kind === 'entrega' ? Etiqueta.renderEntrega(n, U) : kind === 'texto' ? Etiqueta.renderTexto(n, U) : Etiqueta.render(n, U);
     const cvs = r.canvases || [r.canvas], blobs = [];
     for (const c of cvs) blobs.push(await new Promise(res => c.toBlob(res, 'image/png')));
@@ -2596,7 +2600,7 @@ const fmtAcc = iso => { const t = Date.parse(iso); return isFinite(t) ? new Date
 function openAjustes(tab) {
   if (!isAdmin()) return;
   const c = S.config || {}, a = c.ajustes || {}, f = a.folios || {};
-  openDlg('ajustes', '', { tab: tab || 'usuarios', tel: c.telefono || '', dir: c.direccion || '', aj: { funciones: Object.assign({ crm: true, etiqueta: true, lector: true }, a.funciones || {}), datos_moviles: a.datos_moviles !== false, folios: { tablet: f.tablet || 20, celular: f.celular || 20 } }, et: clone(etapas()), us: null, usErr: '', nuevo: { usuario: '', nombre: '', rol: 'operador', password: '' }, pw: null, busy: false });
+  openDlg('ajustes', '', { tab: tab || 'usuarios', tel: c.telefono || '', dir: c.direccion || '', aj: { funciones: Object.assign({ crm: true, etiqueta: true, lector: true }, a.funciones || {}), datos_moviles: a.datos_moviles !== false, folios: { tablet: f.tablet || 50, celular: f.celular || 10 } }, sitio: (a.negocio || {}).sitio || '', fb: (a.negocio || {}).facebook || '', hor: (a.negocio || {}).horario || '', et: clone(etapas()), us: null, usErr: '', nuevo: { usuario: '', nombre: '', rol: 'operador', password: '' }, pw: null, busy: false });
   renderAjustes(); if (SUPABASE.url) cargarUsuarios();
 }
 async function admFn(body) { return sbAuthed('/functions/v1/admin-usuarios', { method: 'POST', body: JSON.stringify(body), timeout: 20000 }); }
@@ -2645,9 +2649,9 @@ function ajHTML() {
       (fijo ? '' : '<div class="row" style="gap:8px"><button class="btn sm" data-act="aj-et-up" data-i="' + i + '"' + (i <= 1 ? ' disabled' : '') + '>Subir</button><button class="btn sm" data-act="aj-et-down" data-i="' + i + '"' + (i >= D.et.length - 2 ? ' disabled' : '') + '>Bajar</button><button class="btn sm danger" data-act="aj-et-del" data-i="' + i + '">Quitar</button></div>') + '</div>';
   }).join('') + '<button class="btn" data-act="aj-et-add">+ Agregar etapa</button>';
   else if (D.tab === 'sync') body = ajSwitch(D.aj.datos_moviles, 'aj-datos', '', 'Sincronizar con datos móviles', 'Si lo apagas, solo se sincroniza con Wi-Fi. Las notas se guardan en el equipo y suben después.') +
-    '<div class="ajrow"><span class="nm">Folios por equipo</span><p class="sub">Cada equipo reserva un bloque de folios para poder trabajar sin internet. Este equipo cuenta como ' + (esTablet() ? 'tablet' : 'celular') + '. Valor de 5 a 50. Hoy es 20 para todos; la propuesta es 50 para la tablet y 10 para cada celular, pendiente de decidir.</p>' +
+    '<div class="ajrow"><span class="nm">Folios por equipo</span><p class="sub">Cada equipo reserva un bloque de folios para poder trabajar sin internet. Este equipo cuenta como ' + (esTablet() ? 'tablet' : 'celular') + '. Valor de 5 a 50. Por defecto son 50 para la tablet y 10 para cada celular.</p>' +
     '<div class="head-grid"><div class="field"><label for="f-tab">Tablet</label><input id="f-tab" inputmode="numeric" data-a="f-tablet" value="' + esc(D.aj.folios.tablet) + '"></div><div class="field"><label for="f-cel">Celular</label><input id="f-cel" inputmode="numeric" data-a="f-celular" value="' + esc(D.aj.folios.celular) + '"></div></div></div>';
-  else body = '<p class="sub">Salen en el encabezado de la imagen de cada nota.</p><div class="field"><label for="tl-t">Teléfono del taller</label><input id="tl-t" type="tel" inputmode="tel" data-a="tel" value="' + esc(D.tel) + '" placeholder="10 dígitos" autocomplete="off"></div><div class="field"><label for="tl-d">Dirección (opcional)</label><input id="tl-d" data-a="dir" value="' + esc(D.dir) + '" placeholder="Calle, colonia, ciudad" autocomplete="off"></div>';
+  else body = '<p class="sub">Teléfono y dirección salen en el encabezado de la imagen de cada nota. Todo esto también se muestra en la página que abre el QR.</p><div class="field"><label for="tl-t">Teléfono del taller</label><input id="tl-t" type="tel" inputmode="tel" data-a="tel" value="' + esc(D.tel) + '" placeholder="10 dígitos" autocomplete="off"></div><div class="field"><label for="tl-d">Dirección (opcional)</label><input id="tl-d" data-a="dir" value="' + esc(D.dir) + '" placeholder="Calle, colonia, ciudad" autocomplete="off"></div><div class="field"><label for="tl-h">Horario</label><input id="tl-h" data-a="hor" value="' + esc(D.hor) + '" placeholder="Lunes a viernes de 8:00 a.m. a 6:00 p.m." autocomplete="off"></div><div class="field"><label for="tl-s">Sitio web (opcional)</label><input id="tl-s" type="url" inputmode="url" data-a="sitio" value="' + esc(D.sitio) + '" placeholder="https://..." autocomplete="off" autocapitalize="none"></div><div class="field"><label for="tl-f">Facebook (opcional)</label><input id="tl-f" type="url" inputmode="url" data-a="fb" value="' + esc(D.fb) + '" placeholder="https://facebook.com/..." autocomplete="off" autocapitalize="none"></div>';
   const foot = D.tab === 'usuarios' ? '<button class="btn" data-act="close">Cerrar</button>' : '<button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="aj-guardar">Guardar</button>';
   return dlgShell('Configuración', nav + body, foot);
 }
@@ -2660,7 +2664,7 @@ function renderAjustes() {
 }
 function ajBind(t) {
   const D = DLG, k = t.dataset.a, v = t.value;
-  if (k === 'tel') D.tel = v; else if (k === 'dir') D.dir = v;
+  if (k === 'tel') D.tel = v; else if (k === 'dir') D.dir = v; else if (k === 'sitio') D.sitio = v; else if (k === 'fb') D.fb = v; else if (k === 'hor') D.hor = v;
   else if (k === 'et-nombre') { const e = D.et[+t.dataset.i]; if (e) e.nombre = v; }
   else if (k === 'f-tablet') D.aj.folios.tablet = v; else if (k === 'f-celular') D.aj.folios.celular = v;
   else if (k === 'n-usuario') D.nuevo.usuario = v; else if (k === 'n-nombre') D.nuevo.nombre = v; else if (k === 'n-password') D.nuevo.password = v; else if (k === 'n-rol') D.nuevo.rol = v;
@@ -2675,7 +2679,9 @@ async function ajGuardar() {
   const D = DLG, ft = Math.round(+D.aj.folios.tablet), fc = Math.round(+D.aj.folios.celular);
   if (!(ft >= 5 && ft <= 50) || !(fc >= 5 && fc <= 50)) { D.tab = 'sync'; renderAjustes(); toast('Los folios por equipo van de 5 a 50.', true); return; }
   if (D.et.some(e => !String(e.nombre).trim())) { D.tab = 'etapas'; renderAjustes(); toast('Todas las etapas necesitan nombre.', true); return; }
-  const ajustes = { funciones: D.aj.funciones, datos_moviles: !!D.aj.datos_moviles, folios: { tablet: ft, celular: fc }, etapas: D.et.map(e => ({ id: e.id, nombre: String(e.nombre).trim().slice(0, 30) })) };
+  const urlOk = u => { u = String(u || '').trim(); return !u || /^https:\/\/[^\s<>"']{3,200}$/i.test(u); };
+  if (!urlOk(D.sitio) || !urlOk(D.fb)) { D.tab = 'taller'; renderAjustes(); toast('El sitio web y Facebook deben empezar con https://', true); return; }
+  const ajustes = Object.assign({}, (S.config || {}).ajustes || {}, { funciones: D.aj.funciones, datos_moviles: !!D.aj.datos_moviles, folios: { tablet: ft, celular: fc }, etapas: D.et.map(e => ({ id: e.id, nombre: String(e.nombre).trim().slice(0, 30) })), negocio: { sitio: String(D.sitio || '').trim(), facebook: String(D.fb || '').trim(), horario: String(D.hor || '').trim().slice(0, 80) } });
   closeDlg();
   const ok = await put('config', 'app', Object.assign({}, S.config, { telefono: String(D.tel || '').trim(), direccion: String(D.dir || '').trim(), ajustes }));
   toast(ok === false ? 'No se pudo guardar la configuración.' : 'Configuración guardada', ok === false);
@@ -3388,6 +3394,46 @@ document.addEventListener('keydown', e => {
   e.preventDefault(); syncNow(true);
 });
 init();
+
+/* ---- Fechas en español: cada input[type=date] se oculta y se reemplaza por Día / Mes / Año; el valor sigue siendo AAAA-MM-DD ---- */
+(function fechasEs() {
+  const NAT = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  const pad = n => String(n).padStart(2, '0');
+  function build(inp) {
+    if (inp.dataset.es) return; inp.dataset.es = '1';
+    const lab = document.querySelector('label[for="' + inp.id + '"]'), nm = lab ? lab.textContent.trim() : 'Fecha';
+    const wrap = document.createElement('div'); wrap.className = 'dsel'; wrap.setAttribute('role', 'group'); wrap.setAttribute('aria-label', nm);
+    const sd = document.createElement('select'), sm = document.createElement('select'), sy = document.createElement('select');
+    sd.setAttribute('aria-label', nm + ': día'); sm.setAttribute('aria-label', nm + ': mes'); sy.setAttribute('aria-label', nm + ': año');
+    [sd, sm, sy].forEach(x => { x.dataset.esSel = '1'; });
+    wrap.append(sd, sm, sy);
+    const cur = new Date().getFullYear();
+    function fill(vy) {
+      sd.innerHTML = '<option value="">Día</option>' + Array.from({ length: 31 }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + '</option>').join('');
+      sm.innerHTML = '<option value="">Mes</option>' + MESES.map((m, i) => '<option value="' + (i + 1) + '">' + m + '</option>').join('');
+      const y0 = Math.min(cur - 5, vy || cur), y1 = Math.max(cur + 3, vy || cur);
+      sy.innerHTML = '<option value="">Año</option>' + Array.from({ length: y1 - y0 + 1 }, (_, i) => '<option value="' + (y1 - i) + '">' + (y1 - i) + '</option>').join('');
+    }
+    function show() {
+      const v = NAT.get.call(inp), m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || '');
+      fill(m ? +m[1] : 0);
+      if (m) { sy.value = String(+m[1]); sm.value = String(+m[2]); sd.value = String(+m[3]); }
+    }
+    inp.type = 'hidden';
+    Object.defineProperty(inp, 'value', { configurable: true, get() { return NAT.get.call(this); }, set(v) { NAT.set.call(this, v); show(); } });
+    inp.after(wrap); show();
+    function emit() {
+      const y = +sy.value, mo = +sm.value; let d = +sd.value, v = '';
+      if (y && mo && d) { const last = new Date(y, mo, 0).getDate(); if (d > last) { d = last; sd.value = String(d); } v = y + '-' + pad(mo) + '-' + pad(d); }
+      NAT.set.call(inp, v);
+      inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    wrap.addEventListener('change', e => { e.stopPropagation(); emit(); });
+  }
+  const scan = root => { (root.querySelectorAll ? root.querySelectorAll('input[type=date]') : []).forEach(build); };
+  new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches && n.matches('input[type=date]')) build(n); else scan(n); } })); }).observe(document.body, { childList: true, subtree: true });
+  scan(document);
+})();
 
 })();
 </script></body></html>

@@ -16,6 +16,7 @@ header b{font:700 22px 'Barlow Condensed',Arial Narrow,sans-serif;letter-spacing
 main{max-width:520px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
 .card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .badge{border-radius:14px;padding:18px 16px;color:#fff}.badge small{display:block;opacity:.9;font-weight:600}.badge strong{font:700 30px 'Barlow Condensed',Arial Narrow,sans-serif;display:block;line-height:1.1}
+.info a{color:#1d4f91;text-decoration:none;font-weight:600;word-break:break-word}.info h2{margin:0 0 6px;font:700 22px 'Barlow Condensed',Arial Narrow,sans-serif}.info .row span:first-child{color:#5b5b57}.info .row span:last-child{text-align:right}
 .b-proceso{background:#c77d0a}.b-lista{background:#1f7a3d}.b-entregada{background:#34506b}.b-garantia_vigente{background:#1f7a3d}.b-garantia_vencida{background:#8a2a2a}
 .steps{display:flex;gap:6px;margin-top:12px}.steps i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.35)}.steps i.on{background:#fff}
 .folio{font:700 36px 'Barlow Condensed',Arial Narrow,sans-serif}.sub{color:#5b5b57;font-size:14px}
@@ -28,7 +29,7 @@ footer{text-align:center;color:#6b6b66;font-size:13px;padding:0 16px 24px}
 <body>
 <header><b>EL TALLERCITO</b><span class="sub" style="color:#ddd">Seguimiento de tu máquina</span></header>
 <main id="m"><div class="card err">Cargando…</div></main>
-<footer>Comalcalco, Tabasco · Atendemos de lunes a viernes de 8:00 a.m. a 6:00 p.m.<br>Esta página no guarda datos de quien la visita.</footer>
+<footer>Esta página no guarda datos de quien la visita.</footer>
 <script src="config.js"></script>
 <script>
 (function () {
@@ -51,8 +52,8 @@ footer{text-align:center;color:#6b6b66;font-size:13px;padding:0 16px 24px}
     var cur = d.estado === 'proceso' || d.estado === 'lista' ? Math.max(0, et.findIndex(function (e) { return e.id === (d.etapa || 'proceso'); })) : et.length - 1;
     var titulo, sub = '';
     if (d.estado === 'garantia_vigente') { var q = diasEntre(d.hoy, d.garantia_vence); titulo = 'Garantía vigente'; sub = 'Vence el ' + fecha(d.garantia_vence) + (q >= 0 ? ' · te quedan ' + q + ' día' + (q === 1 ? '' : 's') : ''); }
-    else if (d.estado === 'garantia_vencida') { titulo = 'Garantía vencida'; sub = 'Terminó el ' + fecha(d.garantia_vence); }
-    else if (d.estado === 'entregada') { titulo = 'Entregada'; sub = d.entregado_en ? 'El ' + fecha(d.entregado_en) : ''; }
+    else if (d.estado === 'garantia_vencida') { titulo = 'Entregada'; sub = 'Garantía terminada el ' + fecha(d.garantia_vence); d.estado = 'entregada'; }
+    else if (d.estado === 'entregada') { titulo = 'Entregada'; sub = (d.entregado_en ? 'El ' + fecha(d.entregado_en) + '. ' : '') + 'Gracias por su preferencia.'; }
     else if (d.estado === 'lista') { titulo = et[cur] ? et[cur].nombre : 'Lista para entrega'; sub = 'Ya puedes pasar por ella.'; }
     else { titulo = et[0].nombre; sub = d.entrega_fecha ? 'Entrega estimada: ' + fecha(d.entrega_fecha) : ''; }
     var b = el('div', 'badge b-' + d.estado); b.appendChild(el('small', '', 'Estado de tu máquina')); b.appendChild(el('strong', '', titulo)); if (sub) b.appendChild(el('small', '', sub));
@@ -69,6 +70,21 @@ footer{text-align:center;color:#6b6b66;font-size:13px;padding:0 16px 24px}
     var rr = el('div', 'row tot'); rr.appendChild(el('span', '', d.resta > 0 ? 'Resta por pagar' : 'Pagada')); rr.appendChild(el('span', 'num', d.resta > 0 ? money(d.resta) : '✓')); c.appendChild(rr);
     if (d.obs) c.appendChild(el('p', 'sub', 'Observaciones: ' + d.obs));
     if (d.garantia_dias > 0) c.appendChild(el('p', 'sub', 'Garantía: ' + d.garantia_dias + ' días a partir de la entrega.'));
+    m.appendChild(c);
+    negocio(d.negocio);
+  }
+  function httpsOk(u) { return typeof u === 'string' && /^https:\/\/[^\s<>"']{3,200}$/i.test(u); }
+  function enlace(href, txt) { var a = el('a', '', txt); a.href = href; a.rel = 'noopener noreferrer'; a.target = '_blank'; return a; }
+  function negocio(nb) {
+    if (!nb) return;
+    var c = el('div', 'card info'); c.appendChild(el('h2', '', 'El Tallercito'));
+    function fila(k, v) { var r = el('div', 'row'); r.appendChild(el('span', '', k)); var s = el('span', ''); if (typeof v === 'string') s.textContent = v; else s.appendChild(v); r.appendChild(s); c.appendChild(r); }
+    var tel = String(nb.telefono || '').replace(/\D/g, '');
+    if (tel.length >= 10) { var t10 = tel.slice(-10); fila('Teléfono', enlace('tel:' + t10, t10.slice(0, 3) + ' ' + t10.slice(3, 6) + ' ' + t10.slice(6))); fila('WhatsApp', enlace('https://wa.me/52' + t10, 'Escribir un mensaje')); }
+    if (nb.direccion) fila('Dirección', enlace('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(nb.direccion), String(nb.direccion)));
+    if (nb.horario) fila('Horario', String(nb.horario));
+    if (httpsOk(nb.sitio)) fila('Sitio web', enlace(nb.sitio, nb.sitio.replace(/^https:\/\//i, '').replace(/\/$/, '')));
+    if (httpsOk(nb.facebook)) fila('Facebook', enlace(nb.facebook, nb.facebook.replace(/^https:\/\/(www\.)?/i, '').replace(/\/$/, '')));
     m.appendChild(c);
   }
 })();
