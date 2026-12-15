@@ -803,7 +803,7 @@ const fmtTel = s => { const d = digits(s); return d.length === 10 ? d.slice(0, 3
 
 const TIPO = { S: 'Servicio', A: 'Accesorio', R: 'Refacción', C: 'Costo adicional', O: 'Otro' };
 const TIPO_CORTO = { S: 'Servicio', A: 'Accesorio', R: 'Refacción', C: 'Costo', O: 'Otro' };
-const BRANDS = ['Singer', 'Brother', 'Yamata', 'Liberty', 'Hoseky', 'Toyama', 'Janome', 'Tokina'];
+const BRANDS = ['Singer', 'Brother', 'Yamata', 'Yamato', 'Liberty', 'Hoseky', 'Toyama', 'Janome', 'Tokina', 'Juki', 'Reach', 'Pfaff', 'Bernina', 'Dinnek', 'Zoje'];
 const DEFAULT_SERVICES = [
   { codigo: 'ET-001', tipo: 'S', desc: 'Reparación', precio: 380, costo: 0 },
   { codigo: 'ET-002', tipo: 'S', desc: 'Ajuste General', precio: 480, costo: 0 },
@@ -811,7 +811,7 @@ const DEFAULT_SERVICES = [
 ];
 const brandClass = m => { const k = norm(m); const f = BRANDS.find(b => norm(b) === k); return f ? 'b-' + norm(f) : 'b-otra'; };
 const brandSlug = m => norm(m).replace(/[^a-z0-9]/g, '');
-const LOGOS = new Set(['singer', 'brother']); /* marcas con archivo en brands/<nombre>.png; agregar aqui el nombre al subir un logo nuevo */
+const LOGOS = new Set(['singer', 'brother', 'yamata', 'yamato', 'liberty', 'hoseky', 'toyama', 'janome', 'tokina', 'juki', 'reach', 'pfaff', 'bernina', 'dinnek']); /* marcas con archivo en brands/<nombre>.png; agregar aqui el nombre al subir un logo nuevo */
 const dotHTML = m => { const n = String(m || '').trim(), sl = brandSlug(n); if (LOGOS.has(sl)) return '<span class="bl wide" aria-hidden="true"><img src="brands/' + esc(sl) + '.png" alt="" decoding="async"></span>'; return '<span class="bl ' + brandClass(m) + '" aria-hidden="true"><b>' + esc((n[0] || '?').toUpperCase()) + '</b></span>'; };
 document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.closest && t.closest('.bl')) t.remove(); }, true);
 const icon = n => '<svg class="i"><use href="#i-' + n + '"/></svg>';

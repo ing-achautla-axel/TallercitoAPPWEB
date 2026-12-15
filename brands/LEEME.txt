@@ -1,6 +1,6 @@
 Logos de marcas (se muestran en la lista de marcas, en las fichas y en las máquinas del cliente).
 
-Logos ya incluidos: singer.png, brother.png (recortados de las hojas de logos; fondo blanco, sin lema).
+Logos incluidos: singer, brother, yamata, yamato, liberty, hoseky, toyama, janome, tokina, juki, reach, pfaff, bernina, dinnek (recortados de las hojas de logos; sin lema). Falta zoje.png.
 
 Para agregar otro: guarda el archivo aquí con el nombre de la marca en minúsculas, sin espacios ni acentos
 (dinnek.png, zoje.png, yamata.png, toyama.png...), horizontal, fondo blanco o transparente, mínimo 300 px de ancho,
