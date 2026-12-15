@@ -1323,10 +1323,10 @@ let DLG = null; // { type, ... }
 function openDlg(type, html, state) {
   DLG = Object.assign({ type }, state || {});
   dlg.innerHTML = html;
-  if (!dlg.open) dlg.showModal();
+  if (!dlg.open) { dlg.showModal(); hPush(1); }
 }
 function closeDlg() { if (dlg.open) dlg.close(); }
-dlg.addEventListener('close', () => { const h = DLG && DLG.onClose; DLG = null; dlg.innerHTML = ''; if (h) h(); });
+dlg.addEventListener('close', () => { const h = DLG && DLG.onClose; DLG = null; dlg.innerHTML = ''; hClosed(dlg); if (h) h(); });
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 function dlgShell(title, body, foot) {
   return '<div class="dh"><h2 class="h-sec" id="dlg-title">' + esc(title) + '</h2><button class="icon-btn" data-act="close" aria-label="Cerrar">' + icon('x') + '</button></div>' +
@@ -1335,14 +1335,14 @@ function dlgShell(title, body, foot) {
 function confirmBox(msg, okLabel, onOk, cls) {
   dlgC.innerHTML = '<div class="dh"><h2 class="h-sec" id="dlgc-title">¿Seguro?</h2></div><div class="db"><p>' + esc(msg) + '</p></div>' +
     '<div class="df"><button class="btn" data-c="no">Cancelar</button><button class="btn ' + (cls || 'danger') + '" data-c="ok">' + esc(okLabel) + '</button></div>';
-  dlgC._ok = onOk; dlgC.showModal();
+  dlgC._ok = onOk; if (!dlgC.open) { dlgC.showModal(); hPush(2); }
 }
 dlgC.addEventListener('click', e => {
   const b = e.target.closest('[data-c]');
   if (e.target === dlgC || (b && b.dataset.c === 'no')) { dlgC.close(); return; }
   if (b && b.dataset.c === 'ok') { const f = dlgC._ok; dlgC.close(); if (f) f(); }
 });
-dlgC.addEventListener('close', () => { dlgC.innerHTML = ''; });
+dlgC.addEventListener('close', () => { dlgC.innerHTML = ''; hClosed(dlgC); });
 
 /* ============ Consultas ============ */
 const clientesList = () => Object.keys(S.clientes).map(id => Object.assign({ id }, S.clientes[id]));
@@ -1366,17 +1366,37 @@ const draftTotal = d => allItems(d).reduce((a, it) => a + itemTotal(it), 0);
 
 /* ============ Navegación ============ */
 let VIEW = 'notas', NTAB = 'nueva';
-function go(v) {
+/* Historial: «Atrás» cierra el diálogo abierto o vuelve al módulo/pestaña anterior; nunca saca de la app a la primera. */
+let hNavAfter = false;
+const HN = { skip: false, byPop: new WeakSet(), open: new WeakSet() };
+function hPush(d) { try { history.pushState({ v: VIEW, n: NTAB, d }, ''); HN.open.add(d === 2 ? dlgC : dlg); } catch (e) { } }
+function hClosed(el) {
+  if (HN.byPop.has(el)) { HN.byPop.delete(el); HN.open.delete(el); return; }
+  if (HN.open.has(el)) { HN.open.delete(el); HN.skip = true; try { history.back(); } catch (e) { HN.skip = false; } }
+}
+function hNav() { try { history.pushState({ v: VIEW, n: NTAB, d: 0 }, ''); } catch (e) { } }
+window.addEventListener('popstate', e => {
+  if (HN.skip) { HN.skip = false; if (dlg.open || dlgC.open) hPush(dlgC.open ? 2 : 1); return; }
+  if (dlgC.open) { HN.byPop.add(dlgC); dlgC.close(); return; }
+  if (dlg.open) { HN.byPop.add(dlg); dlg.close(); return; }
+  const st = e.state; if (!st || !st.v) return;
+  go(st.v, true); if (st.n && st.n !== NTAB) setNTab(st.n, true);
+});
+try { history.replaceState({ v: 'notas', n: 'nueva', d: 0 }, ''); } catch (e) { }
+function go(v, fromPop) {
   if (v === 'stats' && !isAdmin()) v = 'notas';
+  if (!fromPop && v !== VIEW) hNavAfter = true;
   hideACs();
   VIEW = v;
+  if (hNavAfter) { hNavAfter = false; hNav(); }
   ['notas', 'precios', 'clientes', 'taller', 'stats'].forEach(k => { $('#v-' + k).hidden = k !== v; });
   $$('[data-nav]').forEach(b => { if (b.dataset.nav === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   renderActive();
   window.scrollTo({ top: 0 });
 }
-function setNTab(t) {
-  NTAB = t;
+function setNTab(t, fromPop) {
+  const cambia = !fromPop && t !== NTAB;
+  NTAB = t; if (cambia) hNav();
   $$('[data-act="ntab"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === t)));
   $('#ed').hidden = t !== 'nueva'; $('#hist').hidden = t !== 'hist';
   if (t === 'hist') renderHist();
@@ -3475,5 +3495,29 @@ init();
   scan(document);
 })();
 
+/* Deslizar a un lado para pasar al módulo contiguo (celular/tablet táctil). */
+(function swipeModulos() {
+  let x0 = 0, y0 = 0, t0 = 0, ok = false;
+  const orden = () => ['notas', 'precios', 'clientes', 'taller'].concat(isAdmin() ? ['stats'] : []);
+  const bloquea = el => {
+    for (let n = el; n && n !== document.body; n = n.parentElement) {
+      if (/^(INPUT|TEXTAREA|SELECT|CANVAS|PRE|TABLE)$/.test(n.tagName) || n.isContentEditable || n.hasAttribute('data-noswipe')) return true;
+      if (n.scrollWidth > n.clientWidth + 4 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) return true;
+    }
+    return false;
+  };
+  const logueado = () => { const l = document.getElementById('login'); return !(l && l.offsetParent); };
+  document.addEventListener('touchstart', e => {
+    ok = e.touches.length === 1 && !dlg.open && !dlgC.open && logueado() && !bloquea(e.target);
+    if (ok) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); }
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (!ok) return; ok = false;
+    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - t0 > 700) return;
+    const o = orden(), i = o.indexOf(VIEW), j = i + (dx < 0 ? 1 : -1);
+    if (i >= 0 && j >= 0 && j < o.length) go(o[j]);
+  }, { passive: true });
+})();
 })();
 </script></body></html>
