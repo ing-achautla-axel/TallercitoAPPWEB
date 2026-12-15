@@ -754,7 +754,7 @@ function garantiaCardHTML() {
   const d = +D.garantiaDias || 0, pers = garPers(d);
   return '<section class="card head-card" aria-label="Garantía"><h2 class="h-sec">Garantía</h2><div class="grid2"><div class="field"><label for="f-gs">Plazo desde la entrega</label><select id="f-gs" data-f="garSel">' +
     GAR_OPC.map(o => '<option value="' + o[0] + '"' + (!pers && o[0] === d ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '<option value="x"' + (pers ? ' selected' : '') + '>Personalizado</option></select></div>' +
-    (pers ? '<div class="field"><label for="f-gd">Días</label><input id="f-gd" inputmode="numeric" data-f="garantiaDias" value="' + esc(d || '') + '" placeholder="Ej. 15"></div>' : '') + '</div></section>';
+    (pers ? '<div class="field"><label for="f-gd">Días</label><input id="f-gd" inputmode="numeric" data-f="garantiaDias" value="' + esc(d || '') + '" placeholder="Ej. 15"></div>' : '') + '</div><p class="sub" style="margin-top:8px">' + (d > 0 ? (estOf(D) === 'entregado' && D.entregadoEn ? 'Activa desde el ' + esc(fmtDate(D.entregadoEn)) + ' · vence el ' + esc(fmtDate(garVence(D))) + '.' : 'La garantía se activa cuando la nota se marca como entregada.') : 'Elige un plazo para que se active al entregar la nota.') + '</p></section>';
 }
 function pagosCardHTML() { return '<section class="card pagos" aria-label="Pagos"><h2 class="h-sec" style="margin-bottom:12px">Pagos</h2>' + payBlockHTML(D.pagos, draftTotal(D)) + '</section>'; }
 
@@ -826,6 +826,9 @@ const SB_T = {
   notas: { t: 'notas', key: 'id', sig: 'actualizado_en',
     from: r => ({ folio: r.folio, fecha: r.fecha, clienteId: r.cliente_id, clienteNombre: r.cliente_nombre, telefono: r.telefono || '', atendio: r.atendio || '', maquinas: r.maquinas || [], sueltos: r.sueltos || [], obs: r.obs || '', total: +r.total || 0, estado: r.estado, etapa: r.etapa || '', etapaHist: Array.isArray(r.etapa_hist) ? r.etapa_hist : [], entregaFecha: r.entrega_fecha || '', entregaHora: String(r.entrega_hora || '').slice(0, 5), entregadoEn: r.entregado_en || '', qrToken: r.qr_token || '', qrRevocado: !!r.qr_revocado, garantiaDias: +r.garantia_dias || 0, pagos: r.pagos || [], creadoEn: iso0(r.creado_en), actualizadoEn: iso0(r.actualizado_en) }),
     to: (id, d) => ({ id, folio: d.folio, fecha: d.fecha, cliente_id: d.clienteId || null, cliente_nombre: d.clienteNombre, telefono: d.telefono || '', atendio: d.atendio || '', maquinas: d.maquinas || [], sueltos: d.sueltos || [], obs: d.obs || '', total: num(d.total), estado: d.estado === 'entregado' ? 'entregado' : 'proceso', etapa: d.etapa || null, etapa_hist: d.etapaHist || [], entrega_fecha: d.entregaFecha || null, entrega_hora: d.entregaHora || null, entregado_en: d.entregadoEn || null, qr_token: d.qrToken || null, qr_revocado: !!d.qrRevocado, garantia_dias: Math.max(0, Math.min(1095, parseInt(d.garantiaDias, 10) || 0)), pagos: d.pagos || [], actualizado_en: new Date().toISOString() }) },
+  gastos: { t: 'gastos', key: 'id', sig: 'actualizado_en',
+    from: r => ({ fecha: r.fecha, concepto: r.concepto, categoria: r.categoria || 'Otro', monto: +r.monto || 0, metodo: r.metodo || 'efectivo', anulado: !!r.anulado, creadoEn: iso0(r.creado_en), actualizadoEn: iso0(r.actualizado_en) }),
+    to: (id, d) => ({ id, fecha: d.fecha, concepto: String(d.concepto || '').slice(0, 120), categoria: String(d.categoria || 'Otro').slice(0, 40), monto: Math.max(0, num(d.monto)), metodo: ['efectivo', 'transferencia', 'tarjeta'].includes(d.metodo) ? d.metodo : 'efectivo', anulado: !!d.anulado, actualizado_en: new Date().toISOString() }) },
   config: { t: 'config', key: 'id', sig: '',
     from: r => ({ telefono: r.telefono || '', direccion: r.direccion || '', ajustes: (r.ajustes && typeof r.ajustes === 'object') ? r.ajustes : {}, seeded: true }),
     to: (id, d) => ({ id: 'app', telefono: d.telefono || '', direccion: d.direccion || '', ajustes: d.ajustes || {} }) }
@@ -867,7 +870,7 @@ const KV = (() => {
 const SB_PRIO = { clientes: 0, catalogo: 1, config: 2, notas: 3 };
 const SQ = { on: false, gen: 0, ops: [], folios: [], online: true, running: null, syncing: false, again: false, noBlock: false, timer: 0, ct: 0, sigs: {} };
 const qSave = () => KV.set('cola', SQ.ops);
-function cacheSave() { clearTimeout(SQ.ct); SQ.ct = setTimeout(() => { KV.set('datos', { clientes: S.clientes, catalogo: S.catalogo, notas: S.notas, config: S.config }); }, 250); }
+function cacheSave() { clearTimeout(SQ.ct); SQ.ct = setTimeout(() => { KV.set('datos', { clientes: S.clientes, catalogo: S.catalogo, notas: S.notas, gastos: isAdmin() ? S.gastos : {}, config: S.config }); }, 250); }
 const pendOf = (col, id) => SQ.on && SQ.ops.some(o => o.col === col && o.id === id);
 function sbEnqueue(op, col, id, data) {
   const ex = SQ.ops.find(o => o.col === col && o.id === id);
@@ -950,7 +953,7 @@ async function pullCol(col) {
   });
   S[col] = next; S.ready[col] = true; cacheSave(); scheduleRender();
 }
-async function pullAll() { for (const c of ['config', 'clientes', 'catalogo', 'notas']) { if (!SQ.on) return; await pullCol(c); } }
+async function pullAll() { for (const c of ['config', 'clientes', 'catalogo', 'notas', 'gastos']) { if (!SQ.on) return; if (c === 'gastos' && !isAdmin()) { S.ready.gastos = true; continue; } await pullCol(c); } }
 
 async function topUpFolios(force) {
   if (!canEdit() || SQ.noBlock || (!force && SQ.folios.length > 5)) return;
@@ -1001,7 +1004,7 @@ async function sbStart() {
   if (!SQ.on || gen !== SQ.gen) return;
   SQ.ops = Array.isArray(q) ? q : []; SQ.folios = Array.isArray(f) ? f : [];
   if (d) {
-    S.clientes = d.clientes || {}; S.catalogo = d.catalogo || {}; S.notas = d.notas || {}; S.config = Object.assign({ seeded: true }, d.config || {});
+    S.clientes = d.clientes || {}; S.catalogo = d.catalogo || {}; S.notas = d.notas || {}; S.gastos = isAdmin() ? (d.gastos || {}) : {}; S.config = Object.assign({ seeded: true }, d.config || {});
     SQ.ops.forEach(o => { if (o.col === 'config') { if (o.op === 'set') S.config = Object.assign({ seeded: true }, o.data); } else if (o.op === 'set') S[o.col][o.id] = o.data; else delete S[o.col][o.id]; });
     Object.keys(S.ready).forEach(k => { S.ready[k] = true; });
   }
@@ -1091,11 +1094,11 @@ function atendioHTML() {
 }
 
 /* ============ Datos: nube (db) con respaldo local ============ */
-const S = { clientes: {}, catalogo: {}, notas: {}, config: {}, ready: { clientes: false, catalogo: false, notas: false, config: false }, sync: 'local' };
+const S = { clientes: {}, catalogo: {}, notas: {}, gastos: {}, config: {}, ready: { clientes: false, catalogo: false, notas: false, gastos: false, config: false }, sync: 'local' };
 let DBH = null, DL = null, seeding = false, lsWarned = false;
 const LS = 'tp1_';
 function lsLoad() {
-  ['clientes', 'catalogo', 'notas', 'config'].forEach(c => {
+  ['clientes', 'catalogo', 'notas', 'gastos', 'config'].forEach(c => {
     try { const v = JSON.parse(localStorage.getItem(LS + c) || 'null'); if (v) S[c] = v; } catch (e) { }
   });
 }
@@ -1117,7 +1120,7 @@ function writeErr(e) {
 }
 async function put(col, id, obj, force) {
   if (!force && !canEdit()) { toast('Tu usuario es de solo lectura.', true); return false; }
-  if (!force && (col === 'catalogo' || col === 'config') && !isAdmin()) { toast('Solo el administrador puede cambiar precios y datos del taller.', true); return false; }
+  if (!force && (col === 'catalogo' || col === 'config' || col === 'gastos') && !isAdmin()) { toast('Solo el administrador puede cambiar precios y datos del taller.', true); return false; }
   const clean = clone(obj);
   if (col === 'config') S.config = clean; else S[col] = Object.assign({}, S[col], { [id]: clean });
   if (SQ.on) { sbEnqueue('set', col, col === 'config' ? 'app' : id, clean); return true; }
@@ -1462,6 +1465,7 @@ dlg.addEventListener('input', e => {
   if (DLG && DLG.type === 'client' && t.dataset.d) { setBind(t); if (t.dataset.ac) showAC(t); return; }
   if (DLG && DLG.type === 'taller' && t.dataset.d) { DLG.vals[t.dataset.d] = t.value; }
   if (DLG && DLG.type === 'ajustes' && t.dataset.a) { ajBind(t); }
+  if (DLG && DLG.type === 'gasto' && t.dataset.g) { DLG[t.dataset.g] = t.value; }
   if (DLG && DLG.type === 'extra' && t.dataset.x) { DLG[t.dataset.x] = t.value; if (t.dataset.x === 'q') renderExtra(); }
 });
 dlg.addEventListener('focusin', e => { const t = e.target; if (DLG && DLG.type === 'client' && t.dataset && t.dataset.ac) showAC(t); });
@@ -1556,8 +1560,9 @@ function renderHist() {
     const e = estOf(n), ps = pagoEst(n.total, n.pagos), r = rest(n);
     const late = e === 'proceso' && n.entregaFecha && n.entregaFecha < todayISO();
     const ent = n.entregaFecha || n.entregaHora ? '<p class="hc-ent' + (late ? ' late' : '') + '">Entrega estimada: ' + esc(entregaTxt(n.entregaFecha, n.entregaHora, false)) + (late ? ' · Vencida' : '') + '</p>' : '';
+    const gv = e === 'entregado' && +n.garantiaDias > 0 ? garVence(n) : '', gar = !gv && e !== 'entregado' && +n.garantiaDias > 0 ? '<p class="hc-ent">Garantía de ' + (+n.garantiaDias) + ' días: se activa al entregar.</p>' : gv ? '<p class="hc-ent' + (gv < todayISO() ? ' late' : '') + '">' + (gv < todayISO() ? 'Garantía vencida el ' : 'Garantía vigente hasta el ') + esc(fmtDate(gv)) + '</p>' : '';
     return '<article class="card hcard"><div class="hc-top"><span class="badge-folio num">' + esc(n.folio) + '</span><div class="hc-main"><strong>' + esc(cname(n)) + '</strong><span class="sub">' + esc(fmtDate(n.fecha)) + ' · ' + esc(maq) + (n.atendio ? ' · Le atendió ' + esc(n.atendio) : '') + '</span></div><div class="hc-money"><span class="hc-amt num">' + money(n.total) + '</span>' + (r > 0 ? '<span class="hc-rest num">Resto ' + money(r) + '</span>' : '') + '</div></div>' +
-      '<div class="hc-tags">' + stagE(e) + stagP(ps) + (pendOf('notas', n.id) ? '<span class="stag st-sync">Sin sincronizar</span>' : '') + '</div>' + ent +
+      '<div class="hc-tags">' + stagE(e) + stagP(ps) + (pendOf('notas', n.id) ? '<span class="stag st-sync">Sin sincronizar</span>' : '') + '</div>' + ent + gar +
       '<div class="hc-acts">' +
       (e === 'proceso' ? (ro ? '' : '<button class="btn sm primary" data-act="entregar" data-id="' + n.id + '">' + icon('check') + 'ENTREGADO</button>') : '<span class="sub">' + (n.entregadoEn ? 'Entregada el ' + esc(fmtDate(n.entregadoEn)) : 'Entregada') + '</span>' + (ro ? '' : '<button class="link" data-act="deshacer-ent" data-id="' + n.id + '">Deshacer</button>')) +
       (r > 0 && !ro ? '<button class="btn sm" data-act="pagos" data-id="' + n.id + '">' + icon('plus') + 'Abono</button>' : '') +
@@ -2575,8 +2580,8 @@ const nowHM = () => { const d = new Date(); return pad(d.getHours(), 2) + ':' + 
 const vencidaN = n => { const f = String(n.entregaFecha || '').slice(0, 10); if (!f) return false; const t = todayISO(); return f < t || (f === t && n.entregaHora && String(n.entregaHora).slice(0, 5) < nowHM()); };
 const enTaller = () => notasList().filter(n => estOf(n) === 'proceso' && (n.maquinas || []).length).sort((a, b) => String(a.entregaFecha || '9999').localeCompare(String(b.entregaFecha || '9999')) || String(a.folio).localeCompare(String(b.folio)));
 function renderTaller() {
-  $('#tl-tabs').innerHTML = [['prod', 'Producción'], ['caja', 'Caja']].map(t => '<button type="button" data-act="tl-tab" data-v="' + t[0] + '" aria-pressed="' + (TL.tab === t[0]) + '">' + t[1] + '</button>').join('');
-  if (TL.tab === 'caja') renderCaja(); else renderProd();
+  $('#tl-tabs').innerHTML = [['prod', 'Producción'], ['gar', 'Garantías'], ['caja', 'Caja']].concat(isAdmin() ? [['fin', 'Finanzas']] : []).map(t => '<button type="button" data-act="tl-tab" data-v="' + t[0] + '" aria-pressed="' + (TL.tab === t[0]) + '">' + t[1] + '</button>').join('');
+  if (TL.tab === 'gar') renderGar(); else if (TL.tab === 'fin' && isAdmin()) renderFin(); else if (TL.tab === 'caja') renderCaja(); else renderProd();
 }
 function renderProd() {
   const all = enTaller(), ro = !canEdit(), et = etapas().filter(e => e.id !== 'entregado'), nv = all.filter(vencidaN).length;
@@ -2682,9 +2687,79 @@ function cajaDif() {
   const d = Math.round((num(TL.contado) - efe) * 100) / 100;
   el.className = 'hint ' + (d === 0 ? 'ok' : 'err'); el.textContent = d === 0 ? 'La caja cuadra.' : (d > 0 ? 'Sobran ' : 'Faltan ') + money(Math.abs(d)) + ' contra lo esperado.';
 }
+$('#v-taller').addEventListener('change', e => { const t = e.target; if (t.dataset.fin === 'mes') { FIN.mes = t.value; renderFin(); } });
 $('#v-taller').addEventListener('input', e => { const t = e.target; if (t.dataset.tl === 'contado') { TL.contado = t.value; cajaDif(); } else if (t.dataset.tl === 'fecha') { TL.fecha = t.value; renderCaja(); } });
 $('#v-taller').addEventListener('change', e => { const t = e.target; if (t.dataset.tl === 'etapa') cambiarEtapa(t.dataset.id, t.value); });
 
+/* ============ Garantías activas (E5.2): arrancan al marcar la nota como entregada ============ */
+const GV = { ver: 'vigentes' };
+const diasA = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 86400000);
+function garLista() {
+  const hoy = todayISO(), vig = [], ven = [], pen = [];
+  notasList().forEach(n => {
+    if (!(+n.garantiaDias > 0)) return;
+    if (estOf(n) !== 'entregado' || !n.entregadoEn) { pen.push(n); return; }
+    const v = garVence(n); if (!v) return;
+    const x = { n, v, dias: diasA(hoy, v) };
+    if (v >= hoy) vig.push(x); else ven.push(x);
+  });
+  vig.sort((a, b) => a.dias - b.dias); ven.sort((a, b) => b.dias - a.dias);
+  return { vig, ven, pen };
+}
+function renderGar() {
+  const L = garLista(), ver = GV.ver, lista = ver === 'vencidas' ? L.ven : L.vig;
+  const mq = n => (n.maquinas || []).map(m => ((m.marca || '') + ' ' + (m.modelo || '')).trim()).filter(Boolean).join(', ') || 'Sin máquina';
+  const card = x => { const n = x.n, vivo = x.dias >= 0;
+    return '<article class="card"><div class="row between"><div><b>' + esc(cname(n)) + '</b><div class="sub">Nota ' + esc(n.folio) + ' · ' + esc(mq(n)) + '</div></div><span class="stag ' + (vivo ? (x.dias <= 7 ? 'st-warn' : 'st-ok') : 'st-late') + '">' + (vivo ? (x.dias === 0 ? 'Vence hoy' : 'Quedan ' + x.dias + ' d') : 'Venció hace ' + (-x.dias) + ' d') + '</span></div>' +
+      '<div class="sub" style="margin-top:6px">Entregada el ' + esc(fmtDate(n.entregadoEn)) + ' · ' + n.garantiaDias + ' días · ' + (vivo ? 'vigente hasta el ' : 'venció el ') + esc(fmtDate(x.v)) + (n.telefono ? ' · Tel. ' + esc(n.telefono) : '') + '</div></article>'; };
+  $('#tl-body').innerHTML = '<div class="seg" role="group" aria-label="Ver garantías"><button type="button" data-act="gar-ver" data-v="vigentes" aria-pressed="' + (ver === 'vigentes') + '">Vigentes ' + L.vig.length + '</button><button type="button" data-act="gar-ver" data-v="vencidas" aria-pressed="' + (ver === 'vencidas') + '">Vencidas ' + L.ven.length + '</button></div>' +
+    (L.pen.length ? '<p class="sub">' + L.pen.length + (L.pen.length === 1 ? ' nota con garantía espera' : ' notas con garantía esperan') + ' su entrega para activarse.</p>' : '') +
+    (lista.length ? lista.map(card).join('') : '<div class="card"><span class="sub">' + (ver === 'vencidas' ? 'No hay garantías vencidas.' : 'No hay garantías vigentes. Elige un plazo de garantía en la nota y se activa al entregarla.') + '</span></div>');
+}
+/* ============ Finanzas: gastos y utilidad del mes (E5.1, solo administrador) ============ */
+const GASTO_CAT = ['Renta', 'Luz y agua', 'Teléfono e internet', 'Refacciones y compras', 'Herramienta', 'Transporte', 'Publicidad', 'Sueldos', 'Otro'];
+const FIN = { mes: '', form: false };
+const mesDe = d => String(d || '').slice(0, 7);
+function finCalc(mes) {
+  const T = { S: 'Servicios', A: 'Accesorios', R: 'Refacciones', C: 'Costos adicionales', O: 'Otros' }, ven = {}, cos = {}; let ventas = 0, costos = 0, cobrado = 0, nn = 0;
+  notasList().forEach(n => {
+    (n.pagos || []).forEach(p => { if (mesDe(p.fecha) === mes) cobrado += +p.monto || 0; });
+    if (mesDe(n.fecha) !== mes) return; nn++;
+    const its = []; (n.maquinas || []).forEach(m => (m.items || []).forEach(i => its.push(i))); (n.sueltos || []).forEach(i => its.push(i));
+    its.forEach(i => { const t = T[i.tipo] || 'Otros', v = (+i.cant || 0) * (+i.precio || 0), c = (+i.cant || 0) * (+i.costo || 0); ven[t] = (ven[t] || 0) + v; cos[t] = (cos[t] || 0) + c; ventas += v; costos += c; });
+  });
+  const gas = {}; let gastos = 0, ng = 0;
+  Object.keys(S.gastos).forEach(id => { const g = S.gastos[id]; if (g.anulado || mesDe(g.fecha) !== mes) return; gas[g.categoria || 'Otro'] = (gas[g.categoria || 'Otro'] || 0) + (+g.monto || 0); gastos += +g.monto || 0; ng++; });
+  return { ven, cos, gas, ventas, costos, cobrado, gastos, nn, ng, util: Math.round((ventas - costos - gastos) * 100) / 100 };
+}
+function renderFin() {
+  if (!FIN.mes) FIN.mes = todayISO().slice(0, 7);
+  const r = finCalc(FIN.mes), rowsOf = (o, neg) => Object.keys(o).sort().map(k => '<div class="row between"><span>' + esc(k) + '</span><b class="num">' + (neg ? '− ' : '') + esc(money(o[k])) + '</b></div>').join('') || '<span class="sub">Sin movimientos.</span>';
+  const gl = Object.keys(S.gastos).map(id => Object.assign({ id }, S.gastos[id])).filter(g => mesDe(g.fecha) === FIN.mes).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  $('#tl-body').innerHTML = '<div class="card"><div class="field"><label for="fn-m">Mes</label><input id="fn-m" type="month" data-fin="mes" value="' + esc(FIN.mes) + '"></div>' +
+    '<div class="kpis"><div class="kpi"><b class="num">' + money(r.util) + '</b><span>Utilidad del mes</span></div><div class="kpi"><b class="num">' + money(r.cobrado) + '</b><span>Cobrado en el mes</span></div></div>' +
+    '<p class="sub">Utilidad = ventas de las notas del mes (' + r.nn + ') − costo de lo vendido − gastos. Lo cobrado se muestra aparte porque incluye abonos de notas de otros meses.</p></div>' +
+    '<div class="card"><span class="lbl">Ventas por tipo</span>' + rowsOf(r.ven) + '<div class="row between"><b>Total ventas</b><b class="num">' + money(r.ventas) + '</b></div></div>' +
+    '<div class="card"><span class="lbl">Costo de lo vendido</span>' + rowsOf(r.cos, true) + '<div class="row between"><b>Total costos</b><b class="num">− ' + money(r.costos) + '</b></div></div>' +
+    '<div class="card"><span class="lbl">Gastos del mes</span>' + rowsOf(r.gas, true) + '<div class="row between"><b>Total gastos</b><b class="num">− ' + money(r.gastos) + '</b></div>' +
+    '<button class="btn primary" data-act="fin-add" style="margin-top:8px">' + icon('plus') + 'Agregar gasto</button></div>' +
+    '<div class="card"><span class="lbl">Detalle de gastos (' + gl.length + ')</span>' + (gl.length ? gl.map(g => '<div class="row between" style="' + (g.anulado ? 'opacity:.5;text-decoration:line-through' : '') + '"><div><b>' + esc(g.concepto) + '</b><div class="sub">' + esc(fmtDate(g.fecha)) + ' · ' + esc(g.categoria) + ' · ' + esc(metodoLabel(g.metodo)) + '</div></div><div class="row" style="gap:8px"><b class="num">' + esc(money(g.monto)) + '</b>' + (g.anulado ? '' : '<button class="btn sm" data-act="fin-anular" data-id="' + g.id + '">Anular</button>') + '</div></div>').join('') : '<span class="sub">No hay gastos en este mes.</span>') + '</div>';
+}
+function openGasto() {
+  openDlg('gasto', dlgShell('Agregar gasto', '<div class="field"><label for="gs-c">Concepto</label><input id="gs-c" data-g="concepto" maxlength="120" autocomplete="off" placeholder="Ej. recibo de luz"></div>' +
+    '<div class="field"><label for="gs-k">Categoría</label><select id="gs-k" data-g="categoria">' + GASTO_CAT.map(c => '<option>' + esc(c) + '</option>').join('') + '</select></div>' +
+    '<div class="head-grid"><div class="field"><label for="gs-m">Monto</label><input id="gs-m" data-g="monto" inputmode="decimal" placeholder="$0"></div><div class="field"><label for="gs-f">Fecha</label><input id="gs-f" type="date" data-g="fecha" value="' + todayISO() + '"></div></div>' +
+    '<div class="field"><label for="gs-p">Pagado con</label><select id="gs-p" data-g="metodo">' + METODOS.map(m => '<option value="' + m[0] + '">' + esc(m[1]) + '</option>').join('') + '</select></div>',
+    '<button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="gasto-save">Guardar gasto</button>'), { concepto: '', categoria: GASTO_CAT[0], monto: '', fecha: todayISO(), metodo: 'efectivo' });
+}
+async function guardarGasto() {
+  const G = DLG, m = num(G.monto), c = String(G.concepto).trim();
+  if (!c) { toast('Escribe el concepto.', true); return; }
+  if (!(m > 0)) { toast('Escribe un monto mayor a 0.', true); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(G.fecha)) { toast('Elige la fecha.', true); return; }
+  closeDlg(); const ok = await put('gastos', uid('g'), { fecha: G.fecha, concepto: c, categoria: G.categoria, monto: m, metodo: G.metodo, anulado: false, creadoEn: Date.now() });
+  toast(ok === false ? 'No se pudo guardar.' : 'Gasto guardado.', ok === false); if (ok !== false) { FIN.mes = G.fecha.slice(0, 7); renderTaller(); }
+}
 /* ============ Exportar la nota: PDF y Excel (sin costos) ============ */
 async function notaPdfBlob(n) {
   const c = await renderNotaCanvas(n), c2 = document.createElement('canvas'); c2.width = c.width; c2.height = c.height;
@@ -2741,6 +2816,9 @@ document.addEventListener('click', e => {
   else if (a === 'tl-sel') { TL.sel = b.dataset.v; renderProd(); }
   else if (a === 'tl-next') { const n = S.notas[id]; if (n) { const ids = etapas().map(x => x.id), i = ids.indexOf(etapaDe(n)); if (ids[i + 1]) cambiarEtapa(id, ids[i + 1]); } }
   else if (a === 'tl-wa') avisoWA(id);
+  else if (a === 'gar-ver') { GV.ver = b.dataset.v; renderGar(); }
+  else if (a === 'fin-add') openGasto();
+  else if (a === 'fin-anular') { const g = S.gastos[id]; if (g) confirmBox('¿Anular el gasto «' + g.concepto + '»? No se borra: queda tachado y deja de contar.', 'Anular', async () => { await put('gastos', id, Object.assign({}, g, { anulado: true })); renderFin(); }); }
   else if (a === 'tl-extra') openExtra(id);
   else if (a === 'ficha') openFicha(id);
   else if (a === 'c-tag') { CF2.tag = b.dataset.v; renderClientes(); }
@@ -2843,6 +2921,7 @@ dlg.addEventListener('click', e => {
   else if (a === 'pv-pdf') pvExport('pdf');
   else if (a === 'pv-xlsx') pvExport('xlsx');
   else if (a === 'extra-save' && DLG && DLG.type === 'extra') guardarExtra();
+  else if (a === 'gasto-save' && DLG && DLG.type === 'gasto') guardarGasto();
   else if (a === 'ex-cat' && DLG && DLG.type === 'extra') { DLG.cat = b.dataset.v; renderExtra(); }
   else if (a === 'ex-pick' && DLG && DLG.type === 'extra') { const c = S.catalogo[b.dataset.code]; if (c) { DLG.sel = b.dataset.code; DLG.manual = false; DLG.precio = String(c.precio); DLG.cant = '1'; renderExtra(); } }
   else if (a === 'ex-manual' && DLG && DLG.type === 'extra') { DLG.sel = ''; DLG.manual = true; if (DLG.q.trim() && !DLG.desc) DLG.desc = DLG.q.trim(); renderExtra(); }
