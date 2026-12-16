@@ -743,6 +743,7 @@ html,body{overflow-x:clip}
 #v-taller.kb-wall .page-head,#v-taller.kb-wall #tl-tabs{display:none}
 #v-taller.kb-wall .kb-col{flex-basis:clamp(260px,24vw,420px)}
 #v-taller.kb-wall .kb-card{font-size:clamp(16px,1.5vw,24px);padding:14px}
+.sug{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}.sug:empty{display:none}
 .kb-wallbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 .al{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.12);border-left:4px solid #c77d0a}
 .al.rojo{border-left-color:#c0392b}.al b{display:block}.al .go{margin-left:auto;flex:none}
@@ -1105,6 +1106,9 @@ const SB_T = {
   gastos: { t: 'gastos', key: 'id', sig: 'actualizado_en',
     from: r => ({ fecha: r.fecha, concepto: r.concepto, categoria: r.categoria || 'Otro', monto: +r.monto || 0, metodo: r.metodo || 'efectivo', anulado: !!r.anulado, creadoEn: iso0(r.creado_en), actualizadoEn: iso0(r.actualizado_en) }),
     to: (id, d) => ({ id, fecha: d.fecha, concepto: String(d.concepto || '').slice(0, 120), categoria: String(d.categoria || 'Otro').slice(0, 40), monto: Math.max(0, num(d.monto)), metodo: ['efectivo', 'transferencia', 'tarjeta'].includes(d.metodo) ? d.metodo : 'efectivo', anulado: !!d.anulado, actualizado_en: new Date().toISOString() }) },
+  citas: { t: 'citas', key: 'id', sig: 'actualizado_en',
+    from: r => ({ fecha: r.fecha, hora: r.hora || '', tipo: r.tipo || 'local', clienteNombre: r.cliente_nombre, telefono: r.telefono || '', direccion: r.direccion || '', detalle: r.detalle || '', folio: r.folio || '', estado: r.estado || 'pendiente', creadoEn: iso0(r.creado_en), actualizadoEn: iso0(r.actualizado_en) }),
+    to: (id, d) => ({ id, fecha: d.fecha, hora: /^[0-2]\d:[0-5]\d$/.test(d.hora || '') ? d.hora : null, tipo: ['local', 'domicilio', 'recoger'].includes(d.tipo) ? d.tipo : 'local', cliente_nombre: String(d.clienteNombre || '').slice(0, 80), telefono: String(d.telefono || '').slice(0, 30) || null, direccion: String(d.direccion || '').slice(0, 200) || null, detalle: String(d.detalle || '').slice(0, 300) || null, folio: String(d.folio || '').slice(0, 20) || null, estado: ['pendiente', 'hecha', 'cancelada'].includes(d.estado) ? d.estado : 'pendiente', actualizado_en: new Date().toISOString() }) },
   ventas_maquinas: { t: 'ventas_maquinas', key: 'id', sig: 'actualizado_en',
     from: r => ({ fecha: r.fecha, clienteNombre: r.cliente_nombre, telefono: r.telefono || '', maquina: r.maquina, precio: +r.precio || 0, enganche: +r.enganche || 0, numPagos: +r.num_pagos || 1, periodicidad: r.periodicidad || 'semanal', primerPago: r.primer_pago, pagos: Array.isArray(r.pagos) ? r.pagos : [], estado: r.estado || 'activa' }),
     to: (id, d) => ({ id, fecha: d.fecha, cliente_nombre: String(d.clienteNombre || '').slice(0, 80), telefono: String(d.telefono || '').slice(0, 30) || null, maquina: String(d.maquina || '').slice(0, 120), precio: num(d.precio), enganche: Math.max(0, num(d.enganche)), num_pagos: Math.max(1, Math.min(104, parseInt(d.numPagos, 10) || 1)), periodicidad: ['semanal', 'quincenal', 'mensual'].includes(d.periodicidad) ? d.periodicidad : 'semanal', primer_pago: d.primerPago, pagos: d.pagos || [], estado: ['activa', 'liquidada', 'cancelada'].includes(d.estado) ? d.estado : 'activa', actualizado_en: new Date().toISOString() }) },
@@ -1158,7 +1162,7 @@ const KV = (() => {
 const SB_PRIO = { clientes: 0, catalogo: 1, config: 2, notas: 3 };
 const SQ = { on: false, gen: 0, ops: [], folios: [], online: true, running: null, syncing: false, again: false, noBlock: false, timer: 0, ct: 0, sigs: {} };
 const qSave = () => KV.set('cola', SQ.ops);
-function cacheSave() { clearTimeout(SQ.ct); SQ.ct = setTimeout(() => { KV.set('datos', { clientes: S.clientes, catalogo: S.catalogo, notas: S.notas, gastos: isAdmin() ? S.gastos : {}, ventas_maquinas: isAdmin() ? S.ventas_maquinas : {}, inventario_mov: isAdmin() ? S.inventario_mov : {}, proveedores: isAdmin() ? S.proveedores : {}, ordenes_compra: isAdmin() ? S.ordenes_compra : {}, config: S.config }); }, 250); }
+function cacheSave() { clearTimeout(SQ.ct); SQ.ct = setTimeout(() => { KV.set('datos', { clientes: S.clientes, catalogo: S.catalogo, notas: S.notas, gastos: isAdmin() ? S.gastos : {}, ventas_maquinas: isAdmin() ? S.ventas_maquinas : {}, inventario_mov: isAdmin() ? S.inventario_mov : {}, proveedores: isAdmin() ? S.proveedores : {}, ordenes_compra: isAdmin() ? S.ordenes_compra : {}, citas: S.citas, config: S.config }); }, 250); }
 const pendOf = (col, id) => SQ.on && SQ.ops.some(o => o.col === col && o.id === id);
 function sbEnqueue(op, col, id, data) {
   const ex = SQ.ops.find(o => o.col === col && o.id === id);
@@ -1241,7 +1245,7 @@ async function pullCol(col) {
   });
   S[col] = next; S.ready[col] = true; cacheSave(); scheduleRender();
 }
-async function pullAll() { for (const c of ['config', 'clientes', 'catalogo', 'notas', 'gastos', 'ventas_maquinas', 'inventario_mov', 'proveedores', 'ordenes_compra']) { if (!SQ.on) return; if (ADMIN_COLS.includes(c) && !isAdmin()) { S.ready.gastos = true; continue; } await pullCol(c); } }
+async function pullAll() { for (const c of ['config', 'clientes', 'catalogo', 'notas', 'gastos', 'ventas_maquinas', 'inventario_mov', 'proveedores', 'ordenes_compra', 'citas']) { if (!SQ.on) return; if (ADMIN_COLS.includes(c) && !isAdmin()) { S.ready.gastos = true; continue; } await pullCol(c); } }
 
 async function topUpFolios(force) {
   if (!canEdit() || SQ.noBlock || (!force && SQ.folios.length > 5)) return;
@@ -1293,7 +1297,7 @@ async function sbStart() {
   if (!SQ.on || gen !== SQ.gen) return;
   SQ.ops = Array.isArray(q) ? q : []; SQ.folios = Array.isArray(f) ? f.filter(x => /^[A-Z]-\d{4}-\d{2}$/.test(String(x))) : []; /* folios viejos reservados (solo números) se descartan: ya no se usan */
   if (d) {
-    S.clientes = d.clientes || {}; S.catalogo = d.catalogo || {}; S.notas = d.notas || {}; S.gastos = isAdmin() ? (d.gastos || {}) : {}; S.ventas_maquinas = isAdmin() ? (d.ventas_maquinas || {}) : {}; S.inventario_mov = isAdmin() ? (d.inventario_mov || {}) : {}; S.proveedores = isAdmin() ? (d.proveedores || {}) : {}; S.ordenes_compra = isAdmin() ? (d.ordenes_compra || {}) : {}; S.config = Object.assign({ seeded: true }, d.config || {});
+    S.clientes = d.clientes || {}; S.catalogo = d.catalogo || {}; S.notas = d.notas || {}; S.gastos = isAdmin() ? (d.gastos || {}) : {}; S.ventas_maquinas = isAdmin() ? (d.ventas_maquinas || {}) : {}; S.inventario_mov = isAdmin() ? (d.inventario_mov || {}) : {}; S.proveedores = isAdmin() ? (d.proveedores || {}) : {}; S.ordenes_compra = isAdmin() ? (d.ordenes_compra || {}) : {}; S.citas = d.citas || {}; S.config = Object.assign({ seeded: true }, d.config || {});
     SQ.ops.forEach(o => { if (o.col === 'config') { if (o.op === 'set') S.config = Object.assign({ seeded: true }, o.data); } else if (o.op === 'set') S[o.col][o.id] = o.data; else delete S[o.col][o.id]; });
     Object.keys(S.ready).forEach(k => { S.ready[k] = true; });
   }
@@ -1305,7 +1309,7 @@ async function sbStart() {
 /* ============ Tiempo real (Supabase Realtime por WebSocket) ============
    Cualquier cambio en las tablas de la nube avisa a todos los dispositivos al instante; la app vuelve a leer lo que cambió
    (lo pendiente de subir sigue mandando). Si el socket se cae, se reconecta solo y mientras tanto sigue la lectura cada 15 s. */
-const RT = { ws: null, ok: false, ref: 0, hb: 0, rc: 0, rt: 0, ev: 0, tablas: ['clientes', 'catalogo', 'notas', 'config', 'gastos', 'ventas_maquinas', 'inventario_mov', 'proveedores', 'ordenes_compra', 'catalogo_costos', 'notas_costos'] };
+const RT = { ws: null, ok: false, ref: 0, hb: 0, rc: 0, rt: 0, ev: 0, tablas: ['clientes', 'catalogo', 'notas', 'config', 'gastos', 'ventas_maquinas', 'inventario_mov', 'proveedores', 'ordenes_compra', 'citas', 'catalogo_costos', 'notas_costos'] };
 function rtSend(o) { try { if (RT.ws && RT.ws.readyState === 1) RT.ws.send(JSON.stringify(Object.assign({ ref: String(++RT.ref) }, o))); } catch (e) { } }
 function rtStart() {
   rtStop(); if (!SQ.on || typeof WebSocket === 'undefined' || !SESSION || SESSION.modo !== 'supabase') return;
@@ -1412,11 +1416,11 @@ function atendioHTML() {
 
 /* ============ Datos: nube (db) con respaldo local ============ */
 const ADMIN_COLS = ['gastos', 'ventas_maquinas', 'inventario_mov', 'proveedores', 'ordenes_compra'];
-const S = { clientes: {}, catalogo: {}, notas: {}, gastos: {}, ventas_maquinas: {}, inventario_mov: {}, proveedores: {}, ordenes_compra: {}, config: {}, ready: { clientes: false, catalogo: false, notas: false, gastos: false, ventas_maquinas: false, inventario_mov: false, proveedores: false, ordenes_compra: false, config: false }, sync: 'local' };
+const S = { clientes: {}, catalogo: {}, notas: {}, gastos: {}, ventas_maquinas: {}, inventario_mov: {}, proveedores: {}, ordenes_compra: {}, citas: {}, config: {}, ready: { clientes: false, catalogo: false, notas: false, gastos: false, ventas_maquinas: false, inventario_mov: false, proveedores: false, ordenes_compra: false, citas: false, config: false }, sync: 'local' };
 let DBH = null, DL = null, seeding = false, lsWarned = false;
 const LS = 'tp1_';
 function lsLoad() {
-  ['clientes', 'catalogo', 'notas', 'gastos', 'ventas_maquinas', 'inventario_mov', 'proveedores', 'ordenes_compra', 'config'].forEach(c => {
+  ['clientes', 'catalogo', 'notas', 'gastos', 'ventas_maquinas', 'inventario_mov', 'proveedores', 'ordenes_compra', 'citas', 'config'].forEach(c => {
     try { const v = JSON.parse(localStorage.getItem(LS + c) || 'null'); if (v) S[c] = v; } catch (e) { }
   });
 }
@@ -1620,8 +1624,21 @@ function itemHTML(it, mk) {
     '<input data-f="desc" data-m="' + mk + '" data-i="' + it.k + '" value="' + esc(it.desc) + '" placeholder="Descripción" aria-label="Descripción" autocomplete="off">' +
     '<div class="item-bot"><div class="stepper"><button type="button" data-act="qty-" data-m="' + mk + '" data-i="' + it.k + '" aria-label="Menos">−</button><input class="qty" id="q-' + it.k + '" data-f="cant" data-m="' + mk + '" data-i="' + it.k + '" inputmode="numeric" value="' + it.cant + '" aria-label="Cantidad"><button type="button" data-act="qty+" data-m="' + mk + '" data-i="' + it.k + '" aria-label="Más">+</button></div>' +
     '<label class="price"><span>$</span><input data-f="precio" data-m="' + mk + '" data-i="' + it.k + '" inputmode="decimal" value="' + it.precio + '" aria-label="Precio unitario"></label>' +
-    '<strong class="lt num" id="lt-' + it.k + '">' + money(itemTotal(it)) + '</strong></div></div>';
+    '<strong class="lt num" id="lt-' + it.k + '">' + money(itemTotal(it)) + '</strong></div>' + (canEdit() ? '<div class="sug" id="sg-' + it.k + '">' + sugHTML(it) + '</div>' : '') + '</div>';
 }
+/* Cotización sugerida (E8.2): solo sugiere, nunca cambia el precio sola */
+function sugPrecio(it) {
+  const d = norm(it.desc); if (d.length < 3) return null;
+  const folio = D && D.folio, v = [];
+  Object.keys(S.notas).forEach(id => { const n = S.notas[id]; if (n.folio === folio) return; const L = [].concat(n.sueltos || [], ...(n.maquinas || []).map(m => m.items || [])); L.forEach(x => { if (norm(x.desc) === d && +x.precio > 0) v.push(+x.precio); }); });
+  if (!v.length) return null; v.sort((a, b) => a - b);
+  return { p: v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2, n: v.length, min: v[0], max: v[v.length - 1] };
+}
+function sugHTML(it) {
+  const g = sugPrecio(it); if (!g || Math.round(g.p) === Math.round(+it.precio || 0)) return '';
+  return '<span class="sub">Antes se cobró ' + esc(money(g.p)) + ' (' + g.n + (g.n === 1 ? ' vez' : ' veces') + (g.min !== g.max ? ', de ' + money(g.min) + ' a ' + money(g.max) : '') + ')</span><button type="button" class="btn sm" data-act="sug-usar" data-i="' + it.k + '">Usar ' + esc(money(g.p)) + '</button>';
+}
+function sugUpd(it) { const e = document.getElementById('sg-' + it.k); if (e) e.innerHTML = sugHTML(it); }
 function editorHTML() {
   const sueltos = D.sueltos.length
     ? '<section class="card sueltos"><h3 class="h-sec">Sin máquina</h3><div class="items" style="margin-top:12px">' + D.sueltos.map(it => itemHTML(it, 'sueltos')).join('') + '</div><div class="add-row" style="margin-top:12px"><button class="btn soft" data-act="add-prod" data-m="sueltos">' + icon('plus') + 'Agregar Producto/Costo</button></div></section>'
@@ -1755,13 +1772,14 @@ $('#ed').addEventListener('input', e => {
   if (f === 'desc') it.desc = t.value;
   else if (f === 'cant') it.cant = Math.max(0, Math.floor(num(t.value)));
   else if (f === 'precio') it.precio = Math.max(0, num(t.value));
-  updateTotals();
+  updateTotals(); if (f === 'desc' || f === 'precio') sugUpd(it);
 });
 $('#ed').addEventListener('focusin', e => { const t = e.target; if (t.dataset && t.dataset.ac && D) showAC(t); });
 $('#ed').addEventListener('focusout', e => { const t = e.target; if (t.dataset && t.dataset.ac) { const ul = t.parentElement.querySelector('.ac'); if (ul) setTimeout(() => { ul.hidden = true; }, 120); } if (t.dataset && (t.dataset.f === 'cant') && D) { const l = findList(t.dataset.m), it = l && l.find(x => x.k === t.dataset.i); if (it) t.value = it.cant; } });
 $('#ed').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || !D) return;
   const act = b.dataset.act, mk = b.dataset.m, ik = b.dataset.i;
+  if (act === 'sug-usar') { const l = findList(b.closest('.item').dataset.m); const it = l && l.find(x => x.k === ik); const g = it && sugPrecio(it); if (g) { it.precio = Math.round(g.p * 100) / 100; const inp = document.querySelector('[data-f="precio"][data-i="' + it.k + '"]'); if (inp) inp.value = it.precio; updateTotals(); sugUpd(it); } return; }
   if (act === 'add-maq') { D.maquinas.push(newMaq()); renderEditor(); const m = D.maquinas[D.maquinas.length - 1]; const el = document.getElementById('mar-' + m.k); if (el) el.focus(); }
   else if (act === 'del-maq') { D.maquinas = D.maquinas.filter(m => m.k !== mk); renderEditor(); }
   else if (act === 'pedal') { const m = D.maquinas.find(x => x.k === mk); if (m) { m.pedal = !m.pedal; b.setAttribute('aria-checked', String(m.pedal)); $('span', b).textContent = m.pedal ? 'Sí' : 'No'; } }
@@ -1818,7 +1836,7 @@ dlg.addEventListener('input', e => {
   if (DLG && DLG.type === 'client' && t.dataset.d) { setBind(t); if (t.dataset.ac) showAC(t); return; }
   if (DLG && DLG.type === 'taller' && t.dataset.d) { DLG.vals[t.dataset.d] = t.value; }
   if (DLG && DLG.type === 'ajustes' && t.dataset.a) { ajBind(t); }
-  if (DLG && (DLG.type === 'gasto' || DLG.inv) && t.dataset.g) { DLG[t.dataset.g] = t.value; if (DLG.type === 'oc' && t.dataset.g === 'add' && t.value) { ocAdd(t.value); t.value = ''; DLG.add = ''; } }
+  if (DLG && (DLG.type === 'gasto' || DLG.type === 'cita' || DLG.inv) && t.dataset.g) { DLG[t.dataset.g] = t.value; if (DLG.type === 'oc' && t.dataset.g === 'add' && t.value) { ocAdd(t.value); t.value = ''; DLG.add = ''; } }
   if (DLG && DLG.type === 'oc' && t.dataset.ol) { const p = t.dataset.ol.split(':'); if (DLG.lineas[+p[0]]) DLG.lineas[+p[0]][p[1]] = t.value; }
   if (DLG && DLG.type === 'extra' && t.dataset.x) { DLG[t.dataset.x] = t.value; if (t.dataset.x === 'q') renderExtra(); }
 });
@@ -2416,7 +2434,7 @@ async function waChat() {
 async function exportJson() {
   if (!isAdmin()) { toast('Solo el administrador puede exportar la base.', true); return; }
   try {
-    const tablas = {}; ['clientes', 'catalogo', 'notas', 'gastos', 'ventas_maquinas', 'inventario_mov', 'proveedores', 'ordenes_compra'].forEach(t => { tablas[t] = Object.keys(S[t] || {}).map(id => Object.assign({ id }, S[t][id])); });
+    const tablas = {}; ['clientes', 'catalogo', 'notas', 'gastos', 'ventas_maquinas', 'inventario_mov', 'proveedores', 'ordenes_compra', 'citas'].forEach(t => { tablas[t] = Object.keys(S[t] || {}).map(id => Object.assign({ id }, S[t][id])); });
     tablas.config = S.config || {};
     const d = new Date(), pad2 = x => String(x).padStart(2, '0'), stamp = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + '-' + pad2(d.getHours()) + pad2(d.getMinutes());
     const blob = new Blob([JSON.stringify({ app: 'El Tallercito', exportado: d.toISOString(), version: 1, tablas }, null, 1)], { type: 'application/json' });
@@ -3073,8 +3091,8 @@ const nowHM = () => { const d = new Date(); return pad(d.getHours(), 2) + ':' + 
 const vencidaN = n => { const f = String(n.entregaFecha || '').slice(0, 10); if (!f) return false; const t = todayISO(); return f < t || (f === t && n.entregaHora && String(n.entregaHora).slice(0, 5) < nowHM()); };
 const enTaller = () => notasList().filter(n => estOf(n) === 'proceso' && (n.maquinas || []).length).sort((a, b) => String(a.entregaFecha || '9999').localeCompare(String(b.entregaFecha || '9999')) || String(a.folio).localeCompare(String(b.folio)));
 function renderTaller() {
-  $('#tl-tabs').innerHTML = [['prod', 'Producción'], ['tab', 'Tablero'], ['ale', 'Alertas' + (alertasN() ? ' (' + alertasN() + ')' : '')], ['gar', 'Garantías'], ['caja', 'Caja']].map(t => '<button type="button" data-act="tl-tab" data-v="' + t[0] + '" aria-pressed="' + (TL.tab === t[0]) + '">' + t[1] + '</button>').join('');
-  if (TL.tab === 'gar') renderGar(); else if (TL.tab === 'caja') renderCaja(); else if (TL.tab === 'tab') renderTablero(); else if (TL.tab === 'ale') renderAlertas(); else renderProd();
+  $('#tl-tabs').innerHTML = [['prod', 'Producción'], ['tab', 'Tablero'], ['ale', 'Alertas' + (alertasN() ? ' (' + alertasN() + ')' : '')], ['gar', 'Garantías'], ['ag', 'Agenda'], ['carga', 'Carga'], ['caja', 'Caja']].map(t => '<button type="button" data-act="tl-tab" data-v="' + t[0] + '" aria-pressed="' + (TL.tab === t[0]) + '">' + t[1] + '</button>').join('');
+  if (TL.tab === 'gar') renderGar(); else if (TL.tab === 'caja') renderCaja(); else if (TL.tab === 'tab') renderTablero(); else if (TL.tab === 'ale') renderAlertas(); else if (TL.tab === 'ag') renderAgenda(); else if (TL.tab === 'carga') renderCarga(); else renderProd();
 }
 function renderProd() {
   const all = enTaller(), ro = !canEdit(), et = etapas().filter(e => e.id !== 'entregado'), nv = all.filter(vencidaN).length;
@@ -3120,6 +3138,72 @@ function renderAlertas() {
   const L = alertasList();
   $('#tl-body').innerHTML = '<p class="sub">Se revisan solas: máquinas sin moverse ' + diasAlerta() + ' días o más, entregas vencidas, saldos por cobrar' + (isAdmin() ? ' y abonos atrasados de máquinas vendidas' : '') + '. El plazo se cambia en Configuración.</p>' +
     (L.length ? L.map(a => '<div class="al' + (a.rojo ? ' rojo' : '') + '"><div><b>' + esc(a.t) + '</b><span class="sub">' + esc(a.d) + '</span></div>' + (a.id ? '<button class="btn sm go" data-act="ver-nota" data-id="' + a.id + '">Ver nota</button>' : '') + '</div>').join('') : '<div class="card empty"><strong>Todo al día</strong><span>No hay alertas por ahora.</span></div>');
+}
+
+
+/* ============ Fase 8: agenda de citas, carga del taller y opiniones ============ */
+const CITA_T = { local: 'En el local', domicilio: 'A domicilio', recoger: 'Recoger máquina' };
+const sumDias = (iso, n) => { const p = String(iso).slice(0, 10).split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2] + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2); };
+function renderAgenda() {
+  const hoy = todayISO(), fin = sumDias(hoy, 13), ro = !canEdit();
+  const cs = Object.keys(S.citas).map(id => Object.assign({ id }, S.citas[id])).filter(c => c.estado === 'pendiente');
+  const dias = {}; const add = (f, o) => { (dias[f] = dias[f] || []).push(o); };
+  cs.forEach(c => { const f = String(c.fecha).slice(0, 10); add(f < hoy ? '0atrasadas' : f <= fin ? f : '9despues', { tipo: 'cita', hora: c.hora || '99:99', c }); });
+  enTaller().forEach(n => { const f = String(n.entregaFecha || '').slice(0, 10); if (f && f <= fin) add(f < hoy ? '0atrasadas' : f, { tipo: 'entrega', hora: String(n.entregaHora || '99:99').slice(0, 5), n }); });
+  const keys = Object.keys(dias).sort();
+  const lab = k => k === '0atrasadas' ? 'Atrasadas' : k === '9despues' ? 'Más adelante' : (k === hoy ? 'Hoy · ' : k === sumDias(hoy, 1) ? 'Mañana · ' : '') + fmtDate(k, { weekday: 'long', day: 'numeric', month: 'long' });
+  const fila = o => {
+    if (o.tipo === 'entrega') { const n = o.n; return '<div class="al"><div><b>Entrega ' + esc(n.folio) + (o.hora !== '99:99' ? ' · ' + esc(o.hora) : '') + '</b><span class="sub">' + esc(cname(n)) + ' · ' + esc((n.maquinas || []).map(maqNom).join(', ')) + '</span></div><button class="btn sm go" data-act="ver-nota" data-id="' + n.id + '">Ver nota</button></div>'; }
+    const c = o.c, tel = waDigits(c.telefono);
+    return '<div class="al' + (c.tipo === 'domicilio' ? ' rojo' : '') + '"><div><b>' + (c.hora ? esc(c.hora) + ' · ' : '') + esc(CITA_T[c.tipo] || 'Cita') + ': ' + esc(c.clienteNombre) + '</b><span class="sub">' + esc([c.direccion, c.detalle, c.folio && 'Nota ' + c.folio, c.telefono].filter(Boolean).join(' · ')) + '</span></div>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap">' + (tel ? '<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/' + tel + '">WhatsApp</a>' : '') + (ro ? '' : '<button class="btn sm go" data-act="cita-estado" data-id="' + c.id + '" data-v="hecha">Hecha</button><button class="btn sm" data-act="cita-estado" data-id="' + c.id + '" data-v="cancelada">Cancelar</button>') + '</div></div>';
+  };
+  $('#tl-body').innerHTML = (ro ? '' : '<button class="btn primary" data-act="cita-add">' + icon('plus') + 'Nueva cita</button>') + '<p class="sub">Próximos 14 días: citas del taller (en el local, a domicilio o para recoger una máquina) y entregas prometidas en las notas.</p>' +
+    (keys.length ? keys.map(k => '<div class="card"><span class="lbl">' + esc(lab(k)) + '</span>' + dias[k].sort((a, b) => a.hora.localeCompare(b.hora)).map(fila).join('') + '</div>').join('') : '<div class="card"><span class="sub">No hay citas ni entregas en los próximos 14 días.</span></div>');
+}
+function openCita() {
+  openDlg('cita', dlgShell('Nueva cita', '<div class="head-grid"><div class="field"><label for="ci-f">Día</label><input id="ci-f" type="date" data-g="fecha"></div><div class="field"><label for="ci-h">Hora</label><input id="ci-h" type="time" data-g="hora"></div></div>' +
+    '<div class="field"><label for="ci-t">Tipo</label><select id="ci-t" data-g="tipo"><option value="local">En el local</option><option value="domicilio">A domicilio</option><option value="recoger">Recoger máquina</option></select></div>' +
+    '<div class="field"><label for="ci-n">Cliente</label><input id="ci-n" data-g="clienteNombre" maxlength="80" autocomplete="off"></div><div class="field"><label for="ci-tel">Teléfono</label><input id="ci-tel" inputmode="tel" data-g="telefono" maxlength="30"></div>' +
+    '<div class="field"><label for="ci-d">Dirección (si es a domicilio)</label><input id="ci-d" data-g="direccion" maxlength="200"></div><div class="field"><label for="ci-o">Detalle</label><input id="ci-o" data-g="detalle" maxlength="300" placeholder="Qué máquina o qué se va a hacer"></div><div class="field"><label for="ci-fo">Nota relacionada (opcional)</label><input id="ci-fo" data-g="folio" maxlength="20" placeholder="A-0000-26"></div>',
+    '<button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="cita-save">Guardar cita</button>'), { fecha: todayISO(), hora: '', tipo: 'local', clienteNombre: '', telefono: '', direccion: '', detalle: '', folio: '' });
+}
+async function guardarCita() {
+  const G = DLG; if (!String(G.clienteNombre).trim()) { toast('Escribe el nombre del cliente.', true); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(G.fecha || '')) { toast('Elige el día.', true); return; }
+  if (G.tipo === 'domicilio' && !String(G.direccion).trim()) { toast('Escribe la dirección del domicilio.', true); return; }
+  closeDlg(); await put('citas', uid('ci'), { fecha: G.fecha, hora: G.hora || '', tipo: G.tipo, clienteNombre: G.clienteNombre.trim(), telefono: G.telefono.trim(), direccion: G.direccion.trim(), detalle: G.detalle.trim(), folio: G.folio.trim(), estado: 'pendiente', creadoEn: Date.now() });
+  toast('Cita guardada.'); if (TL.tab === 'ag') renderAgenda();
+}
+/* Carga del taller (E8.1) */
+const CG = { enc: null, err: false };
+const lunesDe = iso => { const p = String(iso).slice(0, 10).split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]); const w = (d.getDay() + 6) % 7; return sumDias(iso, -w); };
+function barrasSVG(lab, A, B) {
+  const W = 340, H = 150, pl = 22, pb = 22, n = lab.length, mx = Math.max(1, ...A, ...B), bw = (W - pl) / n, h = v => (H - pb - 8) * v / mx;
+  let g = '<line x1="' + pl + '" y1="' + (H - pb) + '" x2="' + W + '" y2="' + (H - pb) + '" stroke="#cfc9c2"/><text x="2" y="14" font-size="10" fill="#5C5853">' + mx + '</text>';
+  lab.forEach((l, i) => { const x = pl + i * bw + bw * .12, w = bw * .36; g += '<rect x="' + x + '" y="' + (H - pb - h(A[i])) + '" width="' + w + '" height="' + h(A[i]) + '" fill="#2D2D2D" rx="2"><title>' + esc(l) + ': ' + A[i] + ' entradas</title></rect><rect x="' + (x + w + 2) + '" y="' + (H - pb - h(B[i])) + '" width="' + w + '" height="' + h(B[i]) + '" fill="#CC3027" rx="2"><title>' + esc(l) + ': ' + B[i] + ' entregas</title></rect><text x="' + (pl + i * bw + bw / 2) + '" y="' + (H - 7) + '" font-size="9" text-anchor="middle" fill="#5C5853">' + esc(l) + '</text>'; });
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="max-width:560px;display:block" role="img" aria-label="Máquinas que entran y que se entregan por semana">' + g + '</svg>';
+}
+async function cargarEnc() { if (!isAdmin()) return; try { CG.enc = await sbAuthed('/rest/v1/encuestas?select=folio,calificacion,comentario,creado_en&order=creado_en.desc&limit=200', { timeout: 15000 }); CG.err = false; } catch (e) { CG.err = true; } if (TL.tab === 'carga') renderCarga(); }
+function renderCarga() {
+  const hoy = todayISO(), nl = lunesDe(hoy), ws = []; for (let i = 7; i >= 0; i--) ws.push(sumDias(nl, -7 * i));
+  const A = ws.map(() => 0), B = ws.map(() => 0), idx = f => { f = String(f || '').slice(0, 10); if (!f) return -1; const l = lunesDe(f); return ws.indexOf(l); };
+  const ns = notasList().filter(n => (n.maquinas || []).length); let dur = [];
+  ns.forEach(n => { const a = idx(n.fecha); if (a >= 0) A[a]++; const b = idx(n.entregadoEn); if (b >= 0) B[b]++; if (n.entregadoEn && n.fecha && String(n.entregadoEn) >= sumDias(hoy, -90)) dur.push(Math.max(0, Math.round((Date.parse(n.entregadoEn + 'T12:00:00') - Date.parse(String(n.fecha).slice(0, 10) + 'T12:00:00')) / 864e5))); });
+  const prom = dur.length ? (dur.reduce((a, b) => a + b, 0) / dur.length) : null, enT = enTaller(), et = etapas().filter(e => e.id !== 'entregado');
+  const porE = et.map(e => { const L = enT.filter(n => etapaDe(n) === e.id); return { nombre: e.nombre, n: L.length, d: L.length ? Math.round(L.reduce((a, n) => a + diasAtras(ultMov(n)), 0) / L.length) : 0 }; });
+  const mxE = Math.max(1, ...porE.map(x => x.n));
+  let enc = '';
+  if (isAdmin()) {
+    if (CG.enc === null && !CG.err) { cargarEnc(); enc = '<span class="sub">Cargando opiniones…</span>'; }
+    else if (CG.err) enc = '<span class="sub">No se pudieron cargar las opiniones. Se necesita conexión.</span>';
+    else if (!CG.enc.length) enc = '<span class="sub">Aún no hay opiniones. Aparecen cuando un cliente califica desde su QR.</span>';
+    else { const c = [0, 0, 0, 0]; CG.enc.forEach(e => c[e.calificacion]++); enc = '<div class="row" style="gap:18px"><b class="num">😊 ' + c[3] + '</b><b class="num">😐 ' + c[2] + '</b><b class="num">😞 ' + c[1] + '</b></div>' + CG.enc.filter(e => e.comentario).slice(0, 5).map(e => '<div class="al"><div><b>' + esc(e.folio) + ' · ' + ['', '😞', '😐', '😊'][e.calificacion] + '</b><span class="sub">' + esc(e.comentario) + '</span></div></div>').join(''); }
+  }
+  $('#tl-body').innerHTML = '<div class="card"><span class="lbl">Máquinas por semana (últimas 8)</span>' + barrasSVG(ws.map(w => fmtDate(w, { day: 'numeric', month: 'short' })), A, B) + '<div class="row" style="gap:14px"><span class="sub"><b style="color:#2D2D2D">■</b> Entran</span><span class="sub"><b style="color:#CC3027">■</b> Se entregan</span></div></div>' +
+    '<div class="card"><span class="lbl">Tiempo de reparación (últimos 90 días)</span><div>' + (prom === null ? '<span class="sub">Aún no hay entregas en este periodo.</span>' : '<b class="num" style="font-size:28px">' + (Math.round(prom * 10) / 10) + ' días</b><span class="sub"> en promedio, de la fecha de la nota a la entrega (' + dur.length + ' notas)</span>') + '</div></div>' +
+    '<div class="card"><span class="lbl">En el taller ahora (' + enT.length + ')</span>' + porE.map(x => '<div class="row between"><span>' + esc(x.nombre) + '</span><span class="sub">' + x.n + (x.n ? ' · ' + x.d + ' d en promedio' : '') + '</span></div><div style="height:8px;background:#eee;border-radius:4px"><div style="height:8px;width:' + Math.round(100 * x.n / mxE) + '%;background:#2D2D2D;border-radius:4px"></div></div>').join('') + '</div>' +
+    (isAdmin() ? '<div class="card"><span class="lbl">Opiniones de clientes</span>' + enc + '</div>' : '');
 }
 
 /* ============ Tablero del taller (kanban) ============ */
@@ -3714,6 +3798,8 @@ document.addEventListener('click', e => {
   else if (a === 'fz-tab') { FZ.tab = b.dataset.v; renderFinanzas(); }
   else if (a === 'scan-cam') scanCam();
   else if (a === 'tl-tab') { TL.tab = b.dataset.v; renderTaller(); }
+  else if (a === 'cita-add') openCita();
+  else if (a === 'cita-estado') { const c = S.citas[id]; if (c && canEdit()) put('citas', id, Object.assign({}, c, { estado: b.dataset.v })).then(renderAgenda); }
   else if (a === 'tl-sel') { TL.sel = b.dataset.v; renderProd(); }
   else if (a === 'tl-next') { const n = S.notas[id]; if (n) { const ids = etapas().map(x => x.id), i = ids.indexOf(etapaDe(n)); if (ids[i + 1]) cambiarEtapa(id, ids[i + 1]); } }
   else if (a === 'tl-wa') avisoWA(id);
@@ -3858,6 +3944,7 @@ dlg.addEventListener('click', e => {
   else if (a === 'inv-min-save' && DLG && DLG.type === 'inv') guardarMin();
   else if (a === 'inv-mov-save' && DLG && DLG.type === 'inv-mov') guardarInvMov();
   else if (a === 'prov-save' && DLG && DLG.type === 'prov') guardarProv();
+  else if (a === 'cita-save' && DLG && DLG.type === 'cita') guardarCita();
   else if (a === 'oc-save' && DLG && DLG.type === 'oc') guardarOC();
   else if (a === 'oc-bajos' && DLG && DLG.type === 'oc') { invCat().forEach(c => { const k = kardex(c.codigo); if (k && invMin(c.codigo) > 0 && k.qty <= invMin(c.codigo)) ocAdd(c.codigo); }); }
   else if (a === 'oc-quitar' && DLG && DLG.type === 'oc') { DLG.lineas.splice(+b.dataset.i, 1); $('#oc-l').innerHTML = ocLineasHTML(); }

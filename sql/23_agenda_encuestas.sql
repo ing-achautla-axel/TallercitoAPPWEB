@@ -1,0 +1,6 @@
+-- Fase 8 (E8.1-E8.5). Aplicada como migración f8_1_citas_encuestas.
+-- citas: agenda (admin todo; operador crea/edita; lector solo ve). Sin acceso anónimo. En Realtime.
+-- encuestas: una por nota (PK nota_id). Solo el administrador la lee. Se escribe únicamente con la función enviar_encuesta(token, 1..3, comentario<=200),
+--   que valida el token del QR, que la nota esté entregada y no revocada; repetir no cambia la primera respuesta.
+-- seguimiento_qr: agrega 'entregada' y 'encuesta' (calificación o null).
+-- REVERSA: drop table public.citas; drop table public.encuestas; drop function public.enviar_encuesta(text,int,text); recrear seguimiento_qr con sql/22.

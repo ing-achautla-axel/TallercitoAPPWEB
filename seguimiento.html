@@ -25,6 +25,7 @@ main{max-width:520px;margin:0 auto;padding:16px;display:flex;flex-direction:colu
 .tot{font-size:18px;font-weight:700}.err{text-align:center;padding:40px 16px}
 .tl{list-style:none;margin:8px 0 0;padding:0}.tl li{position:relative;padding:0 0 14px 22px;border-left:2px solid #d9d6cc;margin-left:6px}.tl li:last-child{border-left-color:transparent;padding-bottom:0}.tl li:before{content:'';position:absolute;left:-7px;top:3px;width:12px;height:12px;border-radius:50%;background:#1f7a3d;border:2px solid #fff;box-shadow:0 0 0 1px #1f7a3d}.tl li.now:before{background:#c77d0a;box-shadow:0 0 0 1px #c77d0a}.tl b{display:block}.tl span{color:#5b5b57;font-size:14px}
 .fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}.fotos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:#eee;display:block}.fotos a{display:block}.firma{margin-top:8px}.firma img{max-width:100%;max-height:110px;background:#fff;border:1px solid #ddd;border-radius:8px}
+.enc{display:flex;gap:10px;margin:10px 0}.enc-c{flex:1;border:2px solid #ddd;background:#fff;border-radius:12px;padding:10px 4px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:64px}.enc-c .e{font-size:28px;line-height:1}.enc-c.on{border-color:#CC3027;background:#FCEBE9}.enc-c:focus-visible,.enc-b:focus-visible{outline:3px solid #2D2D2D;outline-offset:2px}.card textarea{width:100%;box-sizing:border-box;font:inherit;border:1px solid #ccc;border-radius:8px;padding:8px;min-height:64px;margin-bottom:8px}.enc-b{border:0;background:#2D2D2D;color:#fff;border-radius:10px;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer;min-height:44px}.enc-b:disabled{opacity:.6}
 footer{text-align:center;color:#6b6b66;font-size:13px;padding:0 16px 24px}
 </style>
 </head>
@@ -75,7 +76,25 @@ footer{text-align:center;color:#6b6b66;font-size:13px;padding:0 16px 24px}
     if (d.obs) c.appendChild(el('p', 'sub', 'Observaciones: ' + d.obs));
     if (d.garantia_dias > 0) c.appendChild(el('p', 'sub', 'Garantía: ' + d.garantia_dias + ' días a partir de la entrega.'));
     m.appendChild(c);
+    if (d.entregada) encuesta(d);
     negocio(d.negocio);
+  }
+  function encuesta(d) {
+    var b = el('div', 'card'); b.appendChild(el('strong', '', '¿Cómo te atendimos?'));
+    if (d.encuesta) { b.appendChild(el('p', 'sub', 'Gracias por tu opinión.')); m.appendChild(b); return; }
+    var fila = el('div', 'enc'), sel = 0, send = el('button', 'enc-b', 'Enviar'), com = el('textarea'); com.maxLength = 200; com.placeholder = 'Comentario (opcional)'; com.setAttribute('aria-label', 'Comentario'); com.hidden = true; send.hidden = true; send.type = 'button';
+    [[3, '😊', 'Bien'], [2, '😐', 'Regular'], [1, '😞', 'Mal']].forEach(function (o) {
+      var x = el('button', 'enc-c'); x.type = 'button'; x.setAttribute('aria-label', o[2]); x.appendChild(el('span', 'e', o[1])); x.appendChild(el('small', '', o[2]));
+      x.onclick = function () { sel = o[0]; Array.prototype.forEach.call(fila.children, function (y) { y.classList.remove('on'); }); x.classList.add('on'); com.hidden = false; send.hidden = false; }; fila.appendChild(x);
+    });
+    send.onclick = function () {
+      if (!sel) return; send.disabled = true;
+      fetch(C.url + '/rest/v1/rpc/enviar_encuesta', { method: 'POST', headers: { apikey: C.anonKey, Authorization: 'Bearer ' + C.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_token: t, p_cal: sel, p_com: com.value.slice(0, 200) }), cache: 'no-store', referrerPolicy: 'no-referrer' })
+        .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+        .then(function (j) { if (!j || !j.ok) throw 0; b.textContent = ''; b.appendChild(el('strong', '', '¡Gracias por tu opinión!')); })
+        .catch(function () { send.disabled = false; send.textContent = 'No se pudo enviar. Intenta de nuevo'; });
+    };
+    b.appendChild(fila); b.appendChild(com); b.appendChild(send); m.appendChild(b);
   }
   function imgSrc(p, tk) { return C.url + '/functions/v1/qr-foto?t=' + encodeURIComponent(tk) + '&p=' + encodeURIComponent(p); }
   function mediaBloque(c, d, tk) {
