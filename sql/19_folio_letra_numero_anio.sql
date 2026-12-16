@@ -1,0 +1,3 @@
+-- E1.10: folio L-NNNN-AA. Respaldo previo en respaldo.notas_antes_folio_20261216.
+-- REVERSA: update public.notas set folio = substring(folio from 3 for 4) where folio ~ '^[A-Z]-[0-9]{4}-[0-9]{2}$' and (ascii(substring(folio,1,1))-65)=0;
+--          restaurar reservar_folios/siguiente_folio con lpad(nextval('public.folio_seq')::text,4,'0'); drop function public.fmt_folio(bigint);
