@@ -3,7 +3,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; font-src 'self'; connect-src 'self' https://xizbovcpjhfopaoratec.supabase.co wss://xizbovcpjhfopaoratec.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#2D2D2D"><script>try{var l=JSON.parse(localStorage.getItem('tp_look')||'{}'),d=l.modo==='oscuro'||(l.modo!=='claro'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');document.documentElement.setAttribute('data-skin',['moderno','premium','patronaje','cinta','talavera'].indexOf(l.skin)>=0?l.skin:'clasico')}catch(e){}</script><title>Tallercito Plus</title>
+<meta name="theme-color" content="#2D2D2D"><script>try{var l=JSON.parse(localStorage.getItem('tp_look')||'{}'),d=l.modo==='oscuro'||(l.modo!=='claro'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');document.documentElement.setAttribute('data-skin',['moderno','premium','patronaje','cinta','talavera','bordado','hierro'].indexOf(l.skin)>=0?l.skin:'clasico')}catch(e){}</script><title>Tallercito Plus</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -756,6 +756,32 @@ html,body{overflow-x:clip}
 .fo-big{width:100%;max-height:62vh;object-fit:contain;border-radius:10px;background:#000}
 .sig-pad{width:100%;height:200px;background:#fff;border:2px dashed #999;border-radius:12px;touch-action:none;display:block}
 .fo-firma{max-width:100%;max-height:120px;background:#fff;border-radius:8px;border:1px solid rgba(128,128,128,.4)}
+/* ---- BORDADO: lino crudo, hilo carmesí y verde botella; costuras de puntada en vez de bordes ---- */
+:root[data-skin="bordado"]{--r:10px;--r-ctl:8px;--shadow:none}
+:root[data-skin="bordado"][data-theme="light"]{--bg:#EFE7D8;--surface:#FBF7EE;--surface-2:#F4EDDD;--fg:#2A2118;--muted:#5A4A39;--faint:#8A7762;--line:#D9CBB0;--head:#7A1F2B;--navy:#7A1F2B;--brand:#8E2433;--brand-ink:#FFF8EE;--brand-soft:#F3DADA;--gold:#2F5D50;--gold-ink:#1F4036;--gold-soft:#DCEBE3;--st-ent-bg:#2F5D50;--folio:#8E2433;--grid:#E4D8C0;--axis:#B9A47C}
+:root[data-skin="bordado"][data-theme="dark"]{--bg:#1E1814;--surface:#2A221C;--surface-2:#332A22;--fg:#F3EADB;--muted:#CDBFA8;--faint:#9C8D77;--line:#4A3E32;--head:#14100D;--navy:#14100D;--brand:#F09A8F;--brand-ink:#2A1210;--brand-soft:#4A2622;--gold:#8CC7B0;--gold-ink:#B5E0CE;--gold-soft:#22392F;--st-ent-bg:#8CC7B0;--st-ent-fg:#0F2A21;--folio:#F09A8F;--grid:#2A221C;--axis:#5A4B3A}
+:root[data-skin="bordado"] body{background-image:repeating-linear-gradient(0deg,rgba(120,90,50,.07) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(120,90,50,.07) 0 1px,transparent 1px 3px)}
+:root[data-skin="bordado"] .card,:root[data-skin="bordado"] .kpi,:root[data-skin="bordado"] .pcard,:root[data-skin="bordado"] .crow,:root[data-skin="bordado"] .maq{border:1px solid var(--line);outline:1.5px dashed var(--axis);outline-offset:-6px}
+:root[data-skin="bordado"] .h-page,:root[data-skin="bordado"] .h-sec{font-style:italic;letter-spacing:0;font-weight:600}
+:root[data-skin="bordado"] .top{border-bottom:0;background-image:repeating-linear-gradient(90deg,rgba(255,248,238,.85) 0 7px,transparent 7px 12px);background-size:100% 2px;background-position:0 calc(100% - 5px);background-repeat:no-repeat}
+:root[data-skin="bordado"] .btn.primary,:root[data-skin="bordado"] .chip.on,:root[data-skin="bordado"] .seg button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink);outline:1.5px dashed rgba(255,248,238,.65);outline-offset:-4px}
+:root[data-skin="bordado"][data-theme="dark"] .btn.primary,:root[data-skin="bordado"][data-theme="dark"] .chip.on{outline-color:rgba(42,18,16,.55)}
+:root[data-skin="bordado"] .tab[aria-current="page"]{background:var(--brand-soft);color:var(--brand)}
+:root[data-skin="bordado"][data-theme="dark"] .top *{color:#F3EADB}
+
+/* ---- HIERRO: fundición negra de máquina antigua con calcomanía dorada y remaches ---- */
+:root[data-skin="hierro"]{--r:3px;--r-ctl:3px;--shadow:0 1px 0 rgba(255,255,255,.5)}
+:root[data-skin="hierro"][data-theme="light"]{--bg:#E4E2DC;--surface:#F5F4F0;--surface-2:#ECEAE4;--fg:#1B1B1A;--muted:#4A4944;--faint:#7C7A72;--line:#BDBAB0;--head:#1C1C1B;--navy:#1C1C1B;--brand:#1C1C1B;--brand-ink:#E9C46A;--brand-soft:#E5DFC9;--gold:#8A6A12;--gold-ink:#5C4608;--gold-soft:#F1E5BC;--st-ent-bg:#1C1C1B;--folio:#A4281E;--grid:#D4D1C7;--axis:#9E9A8D}
+:root[data-skin="hierro"][data-theme="dark"]{--bg:#131312;--surface:#1D1D1B;--surface-2:#252522;--fg:#ECE8DD;--muted:#BDB8A8;--faint:#8B8678;--line:#3A3935;--head:#0A0A09;--navy:#0A0A09;--brand:#E9C46A;--brand-ink:#1A1405;--brand-soft:#3A3010;--gold:#E9C46A;--gold-ink:#F3D98C;--gold-soft:#3A3010;--st-ent-bg:#E9C46A;--st-ent-fg:#1A1405;--folio:#FF8A7A;--grid:#1D1D1B;--axis:#4A4840}
+:root[data-skin="hierro"] .card,:root[data-skin="hierro"] .kpi,:root[data-skin="hierro"] .pcard,:root[data-skin="hierro"] .crow,:root[data-skin="hierro"] .maq{border:1px solid var(--line);border-top:3px solid var(--head);box-shadow:var(--shadow)}
+:root[data-skin="hierro"][data-theme="dark"] .card,:root[data-skin="hierro"][data-theme="dark"] .kpi,:root[data-skin="hierro"][data-theme="dark"] .pcard,:root[data-skin="hierro"][data-theme="dark"] .crow,:root[data-skin="hierro"][data-theme="dark"] .maq{border-top-color:var(--gold);box-shadow:none}
+:root[data-skin="hierro"] .h-page,:root[data-skin="hierro"] .h-sec{text-transform:uppercase;letter-spacing:.1em;font-weight:700}
+:root[data-skin="hierro"] .h-page::after{content:"";display:block;width:52px;height:3px;background:var(--gold);margin-top:8px}
+:root[data-skin="hierro"] .top{border-bottom:2px solid #E9C46A;box-shadow:0 2px 0 #1C1C1B,0 3px 0 rgba(233,196,106,.55)}
+:root[data-skin="hierro"] .top *{color:#ECE8DD}
+:root[data-skin="hierro"] .btn.primary,:root[data-skin="hierro"] .chip.on,:root[data-skin="hierro"] .seg button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink);letter-spacing:.04em}
+:root[data-skin="hierro"] .tab[aria-current="page"]{background:var(--gold-soft);color:var(--gold-ink)}
+:root[data-skin="hierro"] .btn:active{transform:translateY(1px)}
 </style>
 </head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -3660,8 +3686,8 @@ async function recibirOC(id) {
 }
 /* ============ Apariencia: modo (automático, claro, oscuro) y diseño (clásico, moderno, premium). Se guarda en este dispositivo. ============ */
 const LOOK_KEY = 'tp_look';
-const LOOKS = [['clasico', 'Clásico', 'El diseño de siempre: rojo taller, tarjetas claras.', ['#2D2D2D', '#F4F2EF', '#CC3027']], ['moderno', 'Moderno', 'Limpio, azul pizarra, más aire entre tarjetas.', ['#212E3D', '#EDF0F4', '#CF312C']], ['premium', 'Premium', 'Negro industrial con detalles latón y rojo vivo.', ['#08090A', '#16181B', '#C9A55C']], ['patronaje', 'Patronaje', 'Papel de patrón azul, puntadas y regla de sastre. Cifras de dibujante.', ['#16335F', '#E6EDF2', '#1F4FB4']], ['cinta', 'Cinta métrica', 'Amarillo de cinta, trazo negro grueso y sombras duras. Directo.', ['#F5C518', '#F1F0EA', '#111111']], ['talavera', 'Talavera', 'Azulejo cobalto, marcos de mosaico y titulares de pluma.', ['#1B3A91', '#EEF1F8', '#1C7B5C']]];
-const look = () => { try { const v = JSON.parse(localStorage.getItem(LOOK_KEY) || '{}'); return { modo: ['auto', 'claro', 'oscuro'].includes(v.modo) ? v.modo : 'auto', skin: ['clasico', 'moderno', 'premium', 'patronaje', 'cinta', 'talavera'].includes(v.skin) ? v.skin : 'clasico' }; } catch (e) { return { modo: 'auto', skin: 'clasico' }; } };
+const LOOKS = [['clasico', 'Clásico', 'El diseño de siempre: rojo taller, tarjetas claras.', ['#2D2D2D', '#F4F2EF', '#CC3027']], ['moderno', 'Moderno', 'Limpio, azul pizarra, más aire entre tarjetas.', ['#212E3D', '#EDF0F4', '#CF312C']], ['premium', 'Premium', 'Negro industrial con detalles latón y rojo vivo.', ['#08090A', '#16181B', '#C9A55C']], ['patronaje', 'Patronaje', 'Papel de patrón azul, puntadas y regla de sastre. Cifras de dibujante.', ['#16335F', '#E6EDF2', '#1F4FB4']], ['cinta', 'Cinta métrica', 'Amarillo de cinta, trazo negro grueso y sombras duras. Directo.', ['#F5C518', '#F1F0EA', '#111111']], ['talavera', 'Talavera', 'Azulejo cobalto, marcos de mosaico y titulares de pluma.', ['#1B3A91', '#EEF1F8', '#1C7B5C']], ['bordado', 'Bordado', 'Lino crudo, hilo carmesí y verde botella; costuras de puntada.', ['#7A1F2B', '#EFE7D8', '#2F5D50']], ['hierro', 'Hierro', 'Fundición negra de máquina antigua, calcomanía dorada y filetes.', ['#1C1C1B', '#E4E2DC', '#E9C46A']]];
+const look = () => { try { const v = JSON.parse(localStorage.getItem(LOOK_KEY) || '{}'); return { modo: ['auto', 'claro', 'oscuro'].includes(v.modo) ? v.modo : 'auto', skin: ['clasico', 'moderno', 'premium', 'patronaje', 'cinta', 'talavera', 'bordado', 'hierro'].includes(v.skin) ? v.skin : 'clasico' }; } catch (e) { return { modo: 'auto', skin: 'clasico' }; } };
 function aplicarLook() {
   const l = look(), dark = l.modo === 'oscuro' || (l.modo === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches), r = document.documentElement;
   r.setAttribute('data-theme', dark ? 'dark' : 'light'); r.setAttribute('data-skin', l.skin);
