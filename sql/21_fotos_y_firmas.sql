@@ -1,0 +1,2 @@
+-- Fase 7: bucket privado fotos-notas (1 MB, webp/jpeg/png), políticas ver (es_miembro), subir (es_editor), borrar (es_admin); columnas notas.fotos y notas.firmas.
+-- REVERSA: drop policy fotos_notas_ver/subir/borrar on storage.objects; vaciar y borrar el bucket; alter table public.notas drop column fotos, drop column firmas;

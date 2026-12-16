@@ -747,6 +747,14 @@ html,body{overflow-x:clip}
 .al{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.12);border-left:4px solid #c77d0a}
 .al.rojo{border-left-color:#c0392b}.al b{display:block}.al .go{margin-left:auto;flex:none}
 .cam-v{width:100%;max-height:60vh;border-radius:12px;background:#000;object-fit:cover}
+
+.fo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.fo-grid .th{position:relative;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:var(--surface-2);border:0;padding:0;cursor:pointer}
+.fo-grid img{width:100%;height:100%;object-fit:cover;display:block}
+.fo-pend{position:absolute;left:4px;bottom:4px;font-size:11px;background:rgba(0,0,0,.65);color:#fff;border-radius:6px;padding:1px 6px}
+.fo-big{width:100%;max-height:62vh;object-fit:contain;border-radius:10px;background:#000}
+.sig-pad{width:100%;height:200px;background:#fff;border:2px dashed #999;border-radius:12px;touch-action:none;display:block}
+.fo-firma{max-width:100%;max-height:120px;background:#fff;border-radius:8px;border:1px solid rgba(128,128,128,.4)}
 </style>
 </head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -1092,8 +1100,8 @@ const SB_T = {
     from: r => { const o = { codigo: r.codigo, tipo: r.tipo, desc: r.descripcion, precio: +r.precio || 0, costo: +r.costo || 0, actualizadoEn: iso0(r.actualizado_en) }; if (r.foto) o.foto = r.foto; return o; },
     to: (id, d) => ({ codigo: id, tipo: d.tipo, descripcion: d.desc, precio: num(d.precio), costo: num(d.costo), foto: d.foto || null, actualizado_en: new Date().toISOString() }) },
   notas: { t: 'notas', key: 'id', sig: 'actualizado_en',
-    from: r => ({ folio: r.folio, fecha: r.fecha, clienteId: r.cliente_id, clienteNombre: r.cliente_nombre, telefono: r.telefono || '', atendio: r.atendio || '', maquinas: r.maquinas || [], sueltos: r.sueltos || [], obs: r.obs || '', total: +r.total || 0, estado: r.estado, etapa: r.etapa || '', etapaHist: Array.isArray(r.etapa_hist) ? r.etapa_hist : [], entregaFecha: r.entrega_fecha || '', entregaHora: String(r.entrega_hora || '').slice(0, 5), entregadoEn: r.entregado_en || '', qrToken: r.qr_token || '', qrRevocado: !!r.qr_revocado, garantiaDias: +r.garantia_dias || 0, pagos: r.pagos || [], creadoEn: iso0(r.creado_en), actualizadoEn: iso0(r.actualizado_en) }),
-    to: (id, d) => ({ id, folio: d.folio, fecha: d.fecha, cliente_id: d.clienteId || null, cliente_nombre: d.clienteNombre, telefono: d.telefono || '', atendio: d.atendio || '', maquinas: d.maquinas || [], sueltos: d.sueltos || [], obs: d.obs || '', total: num(d.total), estado: d.estado === 'entregado' ? 'entregado' : 'proceso', etapa: d.etapa || null, etapa_hist: d.etapaHist || [], entrega_fecha: d.entregaFecha || null, entrega_hora: d.entregaHora || null, entregado_en: d.entregadoEn || null, qr_token: d.qrToken || null, qr_revocado: !!d.qrRevocado, garantia_dias: Math.max(0, Math.min(1095, parseInt(d.garantiaDias, 10) || 0)), pagos: d.pagos || [], actualizado_en: new Date().toISOString() }) },
+    from: r => ({ folio: r.folio, fecha: r.fecha, clienteId: r.cliente_id, clienteNombre: r.cliente_nombre, telefono: r.telefono || '', atendio: r.atendio || '', maquinas: r.maquinas || [], sueltos: r.sueltos || [], obs: r.obs || '', total: +r.total || 0, estado: r.estado, etapa: r.etapa || '', etapaHist: Array.isArray(r.etapa_hist) ? r.etapa_hist : [], fotos: Array.isArray(r.fotos) ? r.fotos : [], firmas: r.firmas && typeof r.firmas === 'object' && !Array.isArray(r.firmas) ? r.firmas : {}, entregaFecha: r.entrega_fecha || '', entregaHora: String(r.entrega_hora || '').slice(0, 5), entregadoEn: r.entregado_en || '', qrToken: r.qr_token || '', qrRevocado: !!r.qr_revocado, garantiaDias: +r.garantia_dias || 0, pagos: r.pagos || [], creadoEn: iso0(r.creado_en), actualizadoEn: iso0(r.actualizado_en) }),
+    to: (id, d) => ({ id, folio: d.folio, fecha: d.fecha, cliente_id: d.clienteId || null, cliente_nombre: d.clienteNombre, telefono: d.telefono || '', atendio: d.atendio || '', maquinas: d.maquinas || [], sueltos: d.sueltos || [], obs: d.obs || '', total: num(d.total), estado: d.estado === 'entregado' ? 'entregado' : 'proceso', etapa: d.etapa || null, fotos: Array.isArray(d.fotos) ? d.fotos.slice(0, 6) : [], firmas: d.firmas && typeof d.firmas === 'object' ? d.firmas : {}, etapa_hist: d.etapaHist || [], entrega_fecha: d.entregaFecha || null, entrega_hora: d.entregaHora || null, entregado_en: d.entregadoEn || null, qr_token: d.qrToken || null, qr_revocado: !!d.qrRevocado, garantia_dias: Math.max(0, Math.min(1095, parseInt(d.garantiaDias, 10) || 0)), pagos: d.pagos || [], actualizado_en: new Date().toISOString() }) },
   gastos: { t: 'gastos', key: 'id', sig: 'actualizado_en',
     from: r => ({ fecha: r.fecha, concepto: r.concepto, categoria: r.categoria || 'Otro', monto: +r.monto || 0, metodo: r.metodo || 'efectivo', anulado: !!r.anulado, creadoEn: iso0(r.creado_en), actualizadoEn: iso0(r.actualizado_en) }),
     to: (id, d) => ({ id, fecha: d.fecha, concepto: String(d.concepto || '').slice(0, 120), categoria: String(d.categoria || 'Otro').slice(0, 40), monto: Math.max(0, num(d.monto)), metodo: ['efectivo', 'transferencia', 'tarjeta'].includes(d.metodo) ? d.metodo : 'efectivo', anulado: !!d.anulado, actualizado_en: new Date().toISOString() }) },
@@ -1250,6 +1258,7 @@ async function takeFolio() {
 }
 
 function syncNow(manual) {
+  try { fotoFlush(); } catch (e) { }
   if (!SQ.on) return Promise.resolve();
   if (!datosMovilesOk()) { if (manual) toast('Los datos móviles están apagados en la Configuración. Conéctate a Wi-Fi para sincronizar.', true); syncUI(); return Promise.resolve(); }
   if (SQ.running) { SQ.again = true; return SQ.running; }
@@ -2098,6 +2107,7 @@ async function openPreview(n, justSaved) {
     const foot = '<button class="btn primary" data-act="share-img">' + icon('download') + 'Compartir</button>' +
       '<button class="btn" data-act="wa-chat">' + icon('chat') + 'Abrir chat de WhatsApp</button>' +
       '<button class="btn" data-act="copy-text">' + icon('copy') + 'Copiar texto</button>' +
+      '<button class="btn" data-act="fotos">' + icon('camera') + 'Fotos y firma' + ((n.fotos || []).length ? ' (' + n.fotos.length + ')' : '') + '</button>' +
       (feat('etiqueta') ? '<button class="btn" data-act="label">' + icon('tag') + 'Etiqueta con QR</button>' : '');
     dlg.innerHTML = pvShell(n, body, foot) + SHEET_HTML;
   } catch (e) {
@@ -2987,6 +2997,7 @@ async function ajGuardar() {
   toast(ok === false ? 'No se pudo guardar la configuración.' : 'Configuración guardada', ok === false);
   renderFolio();
 }
+dlg.addEventListener('change', e => { const t0 = e.target; if (DLG && DLG.type === 'fotos' && t0 && t0.id === 'fo-file') { const f = t0.files && t0.files[0]; t0.value = ''; foAgregar(f); return; } });
 dlg.addEventListener('change', e => {
   const t = e.target; if (!DLG || DLG.type !== 'ajustes' || !t.dataset || !t.dataset.a) return;
   if (t.dataset.a === 'rol') { const id = t.dataset.id; ajLlamar({ accion: 'rol', id, rol: t.value }, 'Rol actualizado'); }
@@ -3144,6 +3155,129 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
   document.addEventListener('pointerup', e => { if (KB.drag) end(e.clientX, e.clientY, false); else { clearTimeout(timer); st = null; } });
   document.addEventListener('pointercancel', e => { if (KB.drag) end(0, 0, true); else { clearTimeout(timer); st = null; } });
 })();
+
+/* ============ Fotos de la máquina y firma (Fase 7) ============
+   Las fotos se reducen en el equipo, se suben a Supabase Storage en WebP (bucket privado «fotos-notas») y se guardan en la nota como referencias.
+   Sin internet quedan en una cola y suben solas. Se ven en la app en WebP y se descargan en JPG. La firma es opcional y no se publica en el QR. */
+const FOTO_MAX = 3;
+const FQ = { q: null, busy: false, cache: {} };
+async function fqLoad() { if (FQ.q === null) { const q = await KV.get('fotoq'); FQ.q = Array.isArray(q) ? q : []; } return FQ.q; }
+async function fqSave() { await KV.set('fotoq', FQ.q || []); }
+function canvasBlob(c, tipo, q) { return new Promise(r => c.toBlob(b => r(b), tipo, q)); }
+async function imgToWebp(file, maxSide, q) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const k = Math.min(1, maxSide / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(im, 0, 0, w, h);
+    let b = await canvasBlob(c, 'image/webp', q); if (!b || b.type !== 'image/webp') b = await canvasBlob(c, 'image/jpeg', q);
+    return b;
+  } finally { URL.revokeObjectURL(url); }
+}
+const extDe = b => b.type === 'image/webp' ? 'webp' : b.type === 'image/png' ? 'png' : 'jpg';
+async function tokOK() { if (SESSION && SESSION.modo === 'supabase' && SESSION.expira < Date.now() + 60000) await renewSession(); }
+async function fotoSubirYa(p, blob) {
+  await tokOK();
+  const r = await fetch(SUPABASE.url.replace(/\/+$/, '') + '/storage/v1/object/fotos-notas/' + p, { method: 'POST', headers: { apikey: SUPABASE.anonKey, Authorization: 'Bearer ' + SESSION.token, 'Content-Type': blob.type, 'x-upsert': 'false' }, body: blob });
+  if (!r.ok && r.status !== 409) { const e = new Error('Error ' + r.status); e.status = r.status; throw e; }
+}
+async function fotoFlush() {
+  if (FQ.busy || !SESSION || SESSION.modo !== 'supabase' || !canEdit() || !SQ.online) return;
+  FQ.busy = true;
+  try {
+    const q = await fqLoad();
+    for (const it of q.slice()) {
+      const blob = await KV.get('fb:' + it.p); if (!blob) { FQ.q = FQ.q.filter(x => x.p !== it.p); continue; }
+      try { await fotoSubirYa(it.p, blob); FQ.q = FQ.q.filter(x => x.p !== it.p); }
+      catch (e) { if (e.status && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 408 && e.status !== 429) { it.err = (it.err || 0) + 1; if (it.err >= 3) { FQ.q = FQ.q.filter(x => x.p !== it.p); toast('Una foto no se pudo subir y se descartó.', true); } } break; }
+    }
+    await fqSave();
+  } catch (e) { } finally { FQ.busy = false; }
+  if (DLG && DLG.type === 'fotos') renderFotos();
+}
+async function fotoGuardar(blob, ruta) {
+  const q = await fqLoad(); await KV.set('fb:' + ruta, blob); q.push({ p: ruta, t: Date.now() }); await fqSave();
+  FQ.cache[ruta] = URL.createObjectURL(blob); fotoFlush();
+}
+const fotoPend = p => (FQ.q || []).some(x => x.p === p);
+async function fotoURL(p) {
+  if (FQ.cache[p]) return FQ.cache[p];
+  let b = await KV.get('fb:' + p);
+  if (!b) {
+    try {
+      await tokOK();
+      const r = await fetch(SUPABASE.url.replace(/\/+$/, '') + '/storage/v1/object/authenticated/fotos-notas/' + p, { headers: { apikey: SUPABASE.anonKey, Authorization: 'Bearer ' + SESSION.token } });
+      if (!r.ok) return ''; b = await r.blob(); await KV.set('fb:' + p, b);
+    } catch (e) { return ''; }
+  }
+  return (FQ.cache[p] = URL.createObjectURL(b));
+}
+async function fotoJPG(p, nombre) {
+  const u = await fotoURL(p); if (!u) { toast('La foto aún no está disponible. Revisa tu conexión.', true); return; }
+  const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; });
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0);
+  const b = await canvasBlob(c, 'image/jpeg', 0.92); await saveBlobFile(b, nombre + '.jpg', 'image/jpeg');
+}
+function openFotos(id) {
+  const n = S.notas[id]; if (!n) return;
+  openDlg('fotos', '', { id, big: -1, firma: '' });
+  renderFotos();
+}
+async function renderFotos() {
+  const D2 = DLG; if (!D2 || D2.type !== 'fotos') return;
+  const n = S.notas[D2.id]; if (!n) return; const ed = canEdit(), fo = n.fotos || [], fi = n.firmas || {};
+  const urls = await Promise.all(fo.map(f => fotoURL(f.p))); if (DLG !== D2) return;
+  const fir = {}; for (const k of ['recibe', 'entrega']) if (fi[k] && fi[k].p) fir[k] = await fotoURL(fi[k].p); if (DLG !== D2) return;
+  let body = '';
+  if (D2.big >= 0 && fo[D2.big]) {
+    const f = fo[D2.big];
+    body = '<img class="fo-big" alt="Foto ' + (D2.big + 1) + ' de la máquina" src="' + esc(urls[D2.big]) + '"><p class="sub">Foto ' + (D2.big + 1) + ' de ' + fo.length + (fotoPend(f.p) ? ' · se sube cuando haya internet' : '') + '</p>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="fo-back">‹ Todas</button><button class="btn primary" data-act="fo-jpg" data-i="' + D2.big + '">' + icon('download') + 'Descargar JPG</button>' + (ed ? '<button class="btn danger" data-act="fo-quitar" data-i="' + D2.big + '">' + icon('trash') + 'Quitar de la nota</button>' : '') + '</div>';
+  } else {
+    body = '<p class="sub">Fotos del estado en que llega la máquina (opcional, hasta ' + FOTO_MAX + '). Se ven aquí en WebP y se descargan en JPG. No se publican en la página del QR.</p>' +
+      (fo.length ? '<div class="fo-grid">' + fo.map((f, i) => '<button class="th" data-act="fo-ver" data-i="' + i + '" aria-label="Ver foto ' + (i + 1) + '">' + (urls[i] ? '<img alt="" src="' + esc(urls[i]) + '">' : '<span class="sub" style="padding:8px">Sin conexión</span>') + (fotoPend(f.p) ? '<span class="fo-pend">Subiendo…</span>' : '') + '</button>').join('') + '</div>' : '<div class="card empty"><strong>Sin fotos</strong><span>Toma una foto al recibir la máquina.</span></div>') +
+      (ed && fo.length < FOTO_MAX ? '<label class="btn primary" for="fo-file" style="margin-top:4px">' + icon('camera') + 'Tomar o elegir foto</label><input class="sr" type="file" id="fo-file" accept="image/*" capture="environment">' : '') +
+      '<h3 style="margin:14px 0 4px">Firma del cliente (opcional)</h3>' +
+      [['recibe', 'Al recibir'], ['entrega', 'Al entregar']].map(k => '<div class="ajrow"><span class="nm">' + k[1] + '</span>' + (fir[k[0]] ? '<div><img class="fo-firma" alt="Firma ' + k[1].toLowerCase() + '" src="' + esc(fir[k[0]]) + '"></div><div class="sub">Firmó el ' + esc(fmtDate(String(fi[k[0]].t || '').slice(0, 10), { day: 'numeric', month: 'short', year: 'numeric' })) + '</div>' : '<div class="sub">Sin firma</div>') +
+        (ed ? '<button class="btn sm" data-act="fo-firmar" data-k="' + k[0] + '">' + icon('edit') + (fir[k[0]] ? 'Firmar de nuevo' : 'Firmar') + '</button>' : '') + '</div>').join('');
+  }
+  dlg.innerHTML = dlgShell('Fotos y firma · Nota ' + n.folio, body, '<button class="btn" data-act="close">Cerrar</button>');
+}
+async function foAgregar(file) {
+  const D2 = DLG; if (!D2 || D2.type !== 'fotos' || !file) return; const n = S.notas[D2.id]; if (!n || (n.fotos || []).length >= FOTO_MAX) return;
+  try {
+    const b = await imgToWebp(file, 1280, 0.72), ruta = 'notas/' + D2.id + '/f-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.' + extDe(b);
+    if (b.size > 1000000) { toast('La foto pesa demasiado aun reducida. Toma otra.', true); return; }
+    await fotoGuardar(b, ruta);
+    const ok = await put('notas', D2.id, Object.assign({}, n, { fotos: (n.fotos || []).concat([{ p: ruta, t: new Date().toISOString(), q: (SESSION && SESSION.nombre) || '' }]), actualizadoEn: Date.now() }));
+    toast(ok === false ? 'No se pudo guardar la foto.' : 'Foto guardada (' + Math.max(1, Math.round(b.size / 1024)) + ' KB)', ok === false);
+  } catch (e) { toast('No se pudo leer la foto.', true); }
+  renderFotos();
+}
+function openFirma(k) {
+  const D2 = DLG; if (!D2 || D2.type !== 'fotos') return;
+  const prev = { id: D2.id };
+  openDlg('firma', dlgShell('Firma del cliente', '<p class="sub">Firma con el dedo dentro del recuadro. Es opcional.</p><canvas id="sig" class="sig-pad" width="720" height="360" data-noswipe="1"></canvas>',
+    '<button class="btn" data-act="sig-cancel">Cancelar</button><button class="btn" data-act="sig-clear">Borrar</button><button class="btn primary" data-act="sig-ok">Guardar firma</button>'), { id: prev.id, k, tocado: false });
+  const c = $('#sig'), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.lineWidth = 5; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#111';
+  let dib = false, lx = 0, ly = 0;
+  const pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+  c.addEventListener('pointerdown', e => { dib = true; [lx, ly] = pos(e); c.setPointerCapture(e.pointerId); x.beginPath(); x.arc(lx, ly, 2.5, 0, 7); x.fillStyle = '#111'; x.fill(); DLG.tocado = true; e.preventDefault(); });
+  c.addEventListener('pointermove', e => { if (!dib) return; const [px, py] = pos(e); x.beginPath(); x.moveTo(lx, ly); x.lineTo(px, py); x.stroke(); lx = px; ly = py; e.preventDefault(); });
+  const fin = () => { dib = false; }; c.addEventListener('pointerup', fin); c.addEventListener('pointercancel', fin);
+}
+async function sigGuardar() {
+  const D2 = DLG; if (!D2 || D2.type !== 'firma') return; if (!D2.tocado) { toast('Pide al cliente que firme en el recuadro.', true); return; }
+  const n = S.notas[D2.id]; if (!n) return; const c = $('#sig');
+  let b = await canvasBlob(c, 'image/webp', 0.8); if (!b || b.type !== 'image/webp') b = await canvasBlob(c, 'image/png');
+  const ruta = 'notas/' + D2.id + '/firma-' + D2.k + '-' + Date.now().toString(36) + '.' + extDe(b);
+  await fotoGuardar(b, ruta);
+  const fi = Object.assign({}, n.firmas || {}); fi[D2.k] = { p: ruta, t: new Date().toISOString() };
+  const id = D2.id; closeDlg();
+  const ok = await put('notas', id, Object.assign({}, n, { firmas: fi, actualizadoEn: Date.now() }));
+  toast(ok === false ? 'No se pudo guardar la firma.' : 'Firma guardada', ok === false);
+  setTimeout(() => openFotos(id), 60);
+}
 async function cambiarEtapa(id, eid) {
   const n = S.notas[id]; if (!n || !canEdit() || !etapas().some(x => x.id === eid)) return;
   const fin = eid === 'entregado';
@@ -3624,6 +3758,15 @@ dlg.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'close') closeDlg();
+  else if (a === 'fotos') openFotos(PV && PV.n && PV.n.id);
+  else if (a === 'fo-ver' && DLG && DLG.type === 'fotos') { DLG.big = +b.dataset.i; renderFotos(); }
+  else if (a === 'fo-back' && DLG && DLG.type === 'fotos') { DLG.big = -1; renderFotos(); }
+  else if (a === 'fo-jpg' && DLG && DLG.type === 'fotos') { const n = S.notas[DLG.id], i = +b.dataset.i; if (n && n.fotos[i]) fotoJPG(n.fotos[i].p, 'Foto-' + n.folio + '-' + (i + 1)).catch(() => toast('No se pudo descargar la foto.', true)); }
+  else if (a === 'fo-quitar' && DLG && DLG.type === 'fotos') { const n = S.notas[DLG.id], i = +b.dataset.i; if (n && canEdit()) { put('notas', DLG.id, Object.assign({}, n, { fotos: (n.fotos || []).filter((_, j) => j !== i), actualizadoEn: Date.now() })).then(() => { DLG.big = -1; renderFotos(); toast('Foto quitada de la nota. El archivo se conserva en el respaldo.'); }); } }
+  else if (a === 'fo-firmar' && DLG && DLG.type === 'fotos') openFirma(b.dataset.k);
+  else if (a === 'sig-clear' && DLG && DLG.type === 'firma') { const c = $('#sig'), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); DLG.tocado = false; }
+  else if (a === 'sig-cancel' && DLG && DLG.type === 'firma') { const id2 = DLG.id; closeDlg(); setTimeout(() => openFotos(id2), 60); }
+  else if (a === 'sig-ok' && DLG && DLG.type === 'firma') sigGuardar();
   else if (a === 'pk-cat') { DLG.cat = b.dataset.v; renderPicker(); }
   else if (a === 'pick') pickFromPicker(b.dataset.code);
   else if (a === 'pick-manual') pickManual();
