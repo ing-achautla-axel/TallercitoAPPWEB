@@ -367,6 +367,11 @@ body:not(.is-admin) .tabbar-in{grid-template-columns:repeat(4,1fr)}
 .lg-brand .plate{background:#fff;border-radius:14px;padding:8px 16px}
 .lg-brand .plate img{height:70px}
 .lg-pitch{display:none}
+.lg-brand{position:relative;overflow:hidden;isolation:isolate}
+.lg-brand>*{position:relative;z-index:1}
+.lg-brand>.lg-mark{position:absolute;z-index:0;left:50%;top:50%;transform:translate(-50%,-52%);font:700 13.2vw/.9 var(--f-display);letter-spacing:.01em;white-space:nowrap;color:#fff;opacity:.09;pointer-events:none;user-select:none}
+.lg-name{margin:0;font:700 clamp(26px,8vw,34px)/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:#fff}
+@media (min-width:900px){.lg-brand>.lg-mark{left:-2%;top:auto;bottom:-6%;transform:none;font-size:min(6.4vw,118px);bottom:3%;left:50px;opacity:.09}.lg-name{font-size:30px}}
 .lg-town{margin:0;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:#B5B0A9}
 .lg-card{background:var(--surface);color:var(--fg);display:flex;flex-direction:column;gap:14px;padding:26px 22px max(30px,env(safe-area-inset-bottom,0px));width:100%;max-width:460px;margin:0 auto}
 .lg-title{margin:0;font:700 34px/1 var(--f-display);text-transform:uppercase;letter-spacing:.03em}
@@ -811,6 +816,7 @@ html,body{overflow-x:clip}
 <div id="login" class="login" hidden>
   <div class="lg-shell">
     <aside class="lg-brand" aria-hidden="false">
+      <span class="lg-mark" aria-hidden="true">EL TALLERCITO</span>
       <div class="plate"><img class="logo-img" alt="El Tallercito"></div>
       <div class="lg-pitch">
         <h2>Notas, clientes y precios del taller</h2>
@@ -820,6 +826,7 @@ html,body{overflow-x:clip}
           <li>Cada persona ve solo lo que le toca.</li>
         </ul>
       </div>
+      <p class="lg-name">El Tallercito</p>
       <p class="lg-town">Comalcalco, Tabasco</p>
     </aside>
     <form class="lg-card" id="login-form" novalidate>
