@@ -1261,7 +1261,7 @@ async function sbStart() {
   const gen = SQ.gen;
   const [d, q, f] = await Promise.all([KV.get('datos'), KV.get('cola'), KV.get('folios')]);
   if (!SQ.on || gen !== SQ.gen) return;
-  SQ.ops = Array.isArray(q) ? q : []; SQ.folios = Array.isArray(f) ? f : [];
+  SQ.ops = Array.isArray(q) ? q : []; SQ.folios = Array.isArray(f) ? f.filter(x => /^[A-Z]-\d{4}-\d{2}$/.test(String(x))) : []; /* folios viejos reservados (solo números) se descartan: ya no se usan */
   if (d) {
     S.clientes = d.clientes || {}; S.catalogo = d.catalogo || {}; S.notas = d.notas || {}; S.gastos = isAdmin() ? (d.gastos || {}) : {}; S.ventas_maquinas = isAdmin() ? (d.ventas_maquinas || {}) : {}; S.inventario_mov = isAdmin() ? (d.inventario_mov || {}) : {}; S.proveedores = isAdmin() ? (d.proveedores || {}) : {}; S.ordenes_compra = isAdmin() ? (d.ordenes_compra || {}) : {}; S.config = Object.assign({ seeded: true }, d.config || {});
     SQ.ops.forEach(o => { if (o.col === 'config') { if (o.op === 'set') S.config = Object.assign({ seeded: true }, o.data); } else if (o.op === 'set') S[o.col][o.id] = o.data; else delete S[o.col][o.id]; });
@@ -1503,7 +1503,11 @@ function statsOfClient(id) {
   notasList().forEach(n => { if (n.clienteId === id) { v++; g += n.total || 0; if (n.fecha > last) last = n.fecha; } });
   return { visitas: v, gasto: g, ultima: last };
 }
-function nextFolio() { let m = 0; notasList().forEach(n => { const f = parseInt(n.folio, 10); if (f > m) m = f; }); return m + 1; }
+/* Folio: L-NNNN-AA (letra de serie, número 0000-9999, año). Al pasar de 9999 la letra avanza. Los folios viejos (solo números) se siguen leyendo. */
+const FOLIO_RE = /^([A-Z])-(\d{4})-(\d{2})$/;
+const folioSeq = f => { const m = FOLIO_RE.exec(String(f || '')); return m ? (m[1].charCodeAt(0) - 65) * 10000 + (+m[2]) : (parseInt(f, 10) || 0); };
+const fmtFolio = n => String.fromCharCode(65 + Math.floor(n / 10000)) + '-' + pad(n % 10000) + '-' + String(new Date().getFullYear()).slice(-2);
+function nextFolio() { let m = 0; notasList().forEach(n => { const f = folioSeq(n.folio); if (f > m) m = f; }); return fmtFolio(m + 1); }
 function nextCode(tipo) {
   const re = tipo === 'S' ? /^ET-(\d{3})$/ : new RegExp('^ET-' + tipo + '(\\d{3})$');
   let m = 0; Object.keys(S.catalogo).forEach(k => { const x = re.exec(k); if (x && +x[1] > m) m = +x[1]; });
@@ -1621,7 +1625,7 @@ function renderEditor() {
   renderFolio(); renderCliHint();
   if (keep) { const el = document.getElementById(keep); if (el && keep.indexOf('q-') !== 0) el.focus({ preventScroll: true }); }
 }
-function renderFolio() { const el = $('#folio-t'); if (el && D) el.textContent = 'N.º ' + (D.folio || (SQ.on ? (SQ.folios[0] || '····') : pad(nextFolio()))); }
+function renderFolio() { const el = $('#folio-t'); if (el && D) el.textContent = 'N.º ' + (D.folio || (SQ.on ? (SQ.folios[0] || '····') : nextFolio())); }
 function renderCliHint() {
   const el = $('#cli-hint'); if (!el || !D) return;
   if (!D.clienteNombre.trim()) { el.innerHTML = ''; return; }
@@ -1816,7 +1820,7 @@ async function saveNote() {
     if (SQ.on) {
       folio = await takeFolio();
       if (!folio) { if (btn) btn.disabled = false; toast('No quedan folios guardados en este teléfono. Conéctate a internet un momento para pedir más.', true); return; }
-    } else folio = pad(nextFolio());
+    } else folio = nextFolio();
   }
   /* cliente: se crea o se actualiza con teléfono y máquinas */
   let c = matchClient(nombre); let cid, cdoc;
@@ -1870,7 +1874,7 @@ function renderHist() {
   const cnt = s => notas.filter(n => ok(n, s)).length;
   $('#h-chips').innerHTML = [['all', 'Todas'], ['proceso', 'En proceso'], ['entregado', 'Entregadas'], ['saldo', 'Con saldo']].map(x => '<button class="chip' + (HF.st === x[0] ? ' on' : '') + '" data-act="h-st" data-v="' + x[0] + '">' + x[1] + ' <span class="ct">' + cnt(x[0]) + '</span></button>').join('');
   const q = norm(HF.q);
-  const list = notas.filter(n => ok(n, HF.st) && (!q || norm(cname(n)).includes(q) || String(n.folio).includes(q.replace(/^0+/, '') || '§') || norm(n.atendio || '').includes(q) || (n.maquinas || []).some(m => norm(m.marca + ' ' + m.modelo).includes(q))))
+  const list = notas.filter(n => ok(n, HF.st) && (!q || norm(cname(n)).includes(q) || norm(String(n.folio)).includes(q.replace(/^0+/, '') || '§') || norm(n.atendio || '').includes(q) || (n.maquinas || []).some(m => norm(m.marca + ' ' + m.modelo).includes(q))))
     .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || String(b.folio).localeCompare(String(a.folio)));
   if (!list.length) {
     $('#h-list').innerHTML = '<div class="card empty"><strong>' + (notas.length ? 'Sin resultados' : 'Aún no hay notas') + '</strong><span>' + (notas.length ? 'Prueba con otra búsqueda o cambia el filtro.' : 'Las notas que guardes aparecerán aquí.') + '</span></div>'; return;
@@ -2276,9 +2280,9 @@ function scanFinish() {
   if (!SESSION) return;
   const tk = txt.match(/[?&]t=([A-Za-z0-9_-]{24,64})/), nt = tk && notasList().find(x => x.qrToken === tk[1]);
   if (nt) { go('notas'); openPreview(nt, false); toast('Nota ' + nt.folio + ' abierta.'); return; }
-  const m = txt.match(/N\.?\s*º?\s*(\d{3,6})/i) || txt.trim().match(/^(\d{3,6})$/);
-  const folio = m && m[1];
-  const n = folio && notasList().find(x => String(x.folio) === folio || String(x.folio).replace(/^0+/, '') === folio.replace(/^0+/, ''));
+  const m = txt.match(/\b([A-Z]-\d{4}-\d{2})\b/i) || txt.match(/N\.?\s*º?\s*(\d{3,6})/i) || txt.trim().match(/^(\d{3,6})$/);
+  const folio = m && m[1].toUpperCase();
+  const n = folio && notasList().find(x => String(x.folio).toUpperCase() === folio || (/^\d+$/.test(folio) && (folioSeq(x.folio) === +folio)));
   if (n) { go('notas'); openPreview(n, false); toast('Nota ' + n.folio + ' abierta.'); }
   else toast(folio ? 'No encontré la nota ' + folio + ' en este equipo.' : 'Código leído, pero no es una nota del Tallercito.', true);
 }
@@ -2326,6 +2330,16 @@ async function waChat() {
     if (e && (e.name === 'AbortError' || /cancel/i.test(e.message || ''))) return;
     toast('No se pudo mandar la imagen. Usa «Compartir».', true);
   }
+}
+async function exportJson() {
+  if (!isAdmin()) { toast('Solo el administrador puede exportar la base.', true); return; }
+  try {
+    const tablas = {}; ['clientes', 'catalogo', 'notas', 'gastos', 'ventas_maquinas', 'inventario_mov', 'proveedores', 'ordenes_compra'].forEach(t => { tablas[t] = Object.keys(S[t] || {}).map(id => Object.assign({ id }, S[t][id])); });
+    tablas.config = S.config || {};
+    const d = new Date(), pad2 = x => String(x).padStart(2, '0'), stamp = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + '-' + pad2(d.getHours()) + pad2(d.getMinutes());
+    const blob = new Blob([JSON.stringify({ app: 'El Tallercito', exportado: d.toISOString(), version: 1, tablas }, null, 1)], { type: 'application/json' });
+    await saveBlobFile(blob, 'Tallercito-base-' + stamp + '.json', 'application/json');
+  } catch (e) { toast('No se pudo exportar la base.', true); }
 }
 async function copyText() {
   if (!PV) return; const t = notaTexto(PV.n);
@@ -2876,7 +2890,8 @@ function ajHTML() {
   }).join('') + '<button class="btn" data-act="aj-et-add">+ Agregar etapa</button>';
   else if (D.tab === 'sync') body = ajSwitch(D.aj.datos_moviles, 'aj-datos', '', 'Sincronizar con datos móviles', 'Si lo apagas, solo se sincroniza con Wi-Fi. Las notas se guardan en el equipo y suben después.') +
     '<div class="ajrow"><span class="nm">Folios por equipo</span><p class="sub">Cada equipo reserva un bloque de folios para poder trabajar sin internet. Este equipo cuenta como ' + (esTablet() ? 'tablet' : 'celular') + '. Valor de 5 a 50. Por defecto son 50 para la tablet y 10 para cada celular.</p>' +
-    '<div class="head-grid"><div class="field"><label for="f-tab">Tablet</label><input id="f-tab" inputmode="numeric" data-a="f-tablet" value="' + esc(D.aj.folios.tablet) + '"></div><div class="field"><label for="f-cel">Celular</label><input id="f-cel" inputmode="numeric" data-a="f-celular" value="' + esc(D.aj.folios.celular) + '"></div></div></div>';
+    '<div class="head-grid"><div class="field"><label for="f-tab">Tablet</label><input id="f-tab" inputmode="numeric" data-a="f-tablet" value="' + esc(D.aj.folios.tablet) + '"></div><div class="field"><label for="f-cel">Celular</label><input id="f-cel" inputmode="numeric" data-a="f-celular" value="' + esc(D.aj.folios.celular) + '"></div></div></div>' +
+    '<div class="ajrow"><span class="nm">Exportar la base de datos</span><p class="sub">Descarga un archivo .json con todo lo que este equipo tiene: notas, clientes, precios, costos, gastos, inventario, proveedores y configuración. Guárdalo en un lugar seguro: incluye costos y datos de clientes.</p><button class="btn" data-act="aj-export-json">' + icon('download') + 'Descargar .json</button></div>';
   else body = '<p class="sub">Teléfono y dirección salen en el encabezado de la imagen de cada nota. Todo esto también se muestra en la página que abre el QR.</p><div class="field"><label for="tl-t">Teléfono del taller</label><input id="tl-t" type="tel" inputmode="tel" data-a="tel" value="' + esc(D.tel) + '" placeholder="10 dígitos" autocomplete="off"></div><div class="field"><label for="tl-d">Dirección (opcional)</label><input id="tl-d" data-a="dir" value="' + esc(D.dir) + '" placeholder="Calle, colonia, ciudad" autocomplete="off"></div><div class="field"><label for="tl-h">Horario</label><input id="tl-h" data-a="hor" value="' + esc(D.hor) + '" placeholder="Lunes a viernes de 8:00 a.m. a 6:00 p.m." autocomplete="off"></div><div class="field"><label for="tl-s">Sitio web (opcional)</label><input id="tl-s" type="url" inputmode="url" data-a="sitio" value="' + esc(D.sitio) + '" placeholder="https://..." autocomplete="off" autocapitalize="none"></div><div class="field"><label for="tl-f">Facebook (opcional)</label><input id="tl-f" type="url" inputmode="url" data-a="fb" value="' + esc(D.fb) + '" placeholder="https://facebook.com/..." autocomplete="off" autocapitalize="none"></div>';
   const foot = D.tab === 'usuarios' ? '<button class="btn" data-act="close">Cerrar</button>' : '<button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="aj-guardar">Guardar</button>';
   return dlgShell('Configuración', nav + body, foot);
@@ -3492,6 +3507,7 @@ dlg.addEventListener('click', e => {
   else if (a === 'aj-func' && DLG && DLG.type === 'ajustes') { const k = b.dataset.v; DLG.aj.funciones[k] = DLG.aj.funciones[k] === false; renderAjustes(); }
   else if (a === 'aj-datos' && DLG && DLG.type === 'ajustes') { DLG.aj.datos_moviles = !DLG.aj.datos_moviles; renderAjustes(); }
   else if (a === 'aj-guardar' && DLG && DLG.type === 'ajustes') ajGuardar();
+  else if (a === 'aj-export-json' && DLG && DLG.type === 'ajustes') exportJson();
   else if (a === 'aj-et-add' && DLG && DLG.type === 'ajustes') { if (DLG.et.length >= 8) { toast('Máximo 8 etapas.', true); return; } DLG.et.splice(DLG.et.length - 1, 0, { id: uid('e'), nombre: 'Nueva etapa' }); renderAjustes(); }
   else if (a === 'aj-et-del' && DLG && DLG.type === 'ajustes') { DLG.et.splice(+b.dataset.i, 1); renderAjustes(); }
   else if (a === 'aj-et-up' && DLG && DLG.type === 'ajustes') { const i = +b.dataset.i; if (i > 1) { const x = DLG.et.splice(i, 1)[0]; DLG.et.splice(i - 1, 0, x); renderAjustes(); } }
