@@ -2176,7 +2176,7 @@ async function openPreview(n, justSaved) {
     /* Si el teléfono tardó en armar el PNG, igual se arma el archivo desde la imagen ya creada: sin esto WhatsApp recibía solo el texto. */
     if (!PV.blob && PV.url.indexOf('data:') === 0) { try { PV.blob = dataUrlBlob(PV.url); } catch (e) { PV.blob = null; } }
     const body = (justSaved ? '<div class="hint ok" style="margin:0">' + icon('check') + '<span>Nota guardada' + (SQ.on ? (SQ.online ? '. Se sube a la nube en segundo plano.' : ' en este teléfono. Se subirá sola cuando haya internet.') : (DBH ? ' en la nube.' : ' en este dispositivo.')) + ' Ahora envíala al cliente.</span></div>' : '') +
-      '<img class="pv-img" alt="Nota de remisión ' + esc(n.folio) + '" src="' + PV.url + '"><p class="pv-tip">' + (NATIVE ? '«Compartir» te deja descargar la imagen o enviarla por otra app. «Abrir chat de WhatsApp» abre el chat del cliente con la nota escrita; manda la imagen junto con el texto.' : 'Toca «Compartir» para descargar la imagen o enviarla.') + '</p>';
+      '<img class="pv-img" alt="Nota de remisión ' + esc(n.folio) + '" src="' + PV.url + '"><p class="pv-tip">' + (NATIVE ? '«Compartir» te deja descargar la imagen o enviarla por otra app. «Abrir chat de WhatsApp» abre el chat del cliente con la nota escrita; para la imagen, mantén pulsado el cuadro de mensaje y elige Pegar.' : 'Toca «Compartir» para descargar la imagen o enviarla.') + '</p>';
     const foot = '<button class="btn primary" data-act="share-img">' + icon('download') + 'Compartir</button>' +
       '<button class="btn" data-act="wa-chat">' + icon('chat') + 'Abrir chat de WhatsApp</button>' +
       '<button class="btn" data-act="copy-text">' + icon('copy') + 'Copiar texto</button>' +
@@ -2449,11 +2449,11 @@ async function waChat() {
   pvSheet(false);
   const fn = pvFile();
   /* Respaldo: el texto queda en el portapapeles por si WhatsApp no lo pone junto a la imagen. */
-  try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => { }); } catch (e) { }
+  try { if (!NATIVE && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => { }); } catch (e) { }
   try {
     if (NATIVE && TPlug() && TPlug().sendToWhatsApp) {
       const r = await TPlug().sendToWhatsApp({ data: await blobB64(PV.blob), filename: fn, phone: link ? waDigits(n.telefono) : '', text: txt });
-      toast(r && r.mode === 'chat' ? 'Si el texto no aparece junto a la imagen, pégalo: ya está copiado.' : 'Elige el chat de ' + nom + ' para enviar la nota con su imagen. El texto quedó copiado por si lo necesitas.');
+      toast(r && r.mode === 'chat' ? 'Chat abierto con el texto. Para la imagen: mantén pulsado el cuadro de mensaje y elige Pegar.' : 'Elige el chat de ' + nom + ' para enviar la nota con su imagen. El texto quedó copiado por si lo necesitas.');
       return;
     }
     const f = new File([PV.blob], fn, { type: 'image/png' });
