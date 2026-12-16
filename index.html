@@ -2171,8 +2171,10 @@ async function openPreview(n, justSaved) {
   openDlg('preview', pvShell(n, '<p class="pv-load">Creando imagen…</p>', ''), { onClose: () => { if (PV && PV.url && PV.url.indexOf('blob:') === 0) { try { URL.revokeObjectURL(PV.url); } catch (e) { } } PV = null; } });
   try {
     const c = await renderNotaCanvas(n); if (!PV || PV.n !== n) return;
-    PV.blob = await Promise.race([new Promise(r => c.toBlob(r, 'image/png')), new Promise(r => setTimeout(() => r(null), 1500))]);
+    PV.blob = await Promise.race([new Promise(r => c.toBlob(r, 'image/png')), new Promise(r => setTimeout(() => r(null), 4000))]);
     PV.url = (PV.blob && window.URL && URL.createObjectURL) ? URL.createObjectURL(PV.blob) : c.toDataURL('image/png');
+    /* Si el teléfono tardó en armar el PNG, igual se arma el archivo desde la imagen ya creada: sin esto WhatsApp recibía solo el texto. */
+    if (!PV.blob && PV.url.indexOf('data:') === 0) { try { PV.blob = dataUrlBlob(PV.url); } catch (e) { PV.blob = null; } }
     const body = (justSaved ? '<div class="hint ok" style="margin:0">' + icon('check') + '<span>Nota guardada' + (SQ.on ? (SQ.online ? '. Se sube a la nube en segundo plano.' : ' en este teléfono. Se subirá sola cuando haya internet.') : (DBH ? ' en la nube.' : ' en este dispositivo.')) + ' Ahora envíala al cliente.</span></div>' : '') +
       '<img class="pv-img" alt="Nota de remisión ' + esc(n.folio) + '" src="' + PV.url + '"><p class="pv-tip">' + (NATIVE ? '«Compartir» te deja descargar la imagen o enviarla por otra app. «Abrir chat de WhatsApp» abre el chat del cliente con la nota escrita; manda la imagen junto con el texto.' : 'Toca «Compartir» para descargar la imagen o enviarla.') + '</p>';
     const foot = '<button class="btn primary" data-act="share-img">' + icon('download') + 'Compartir</button>' +
@@ -2185,6 +2187,7 @@ async function openPreview(n, justSaved) {
     dlg.innerHTML = pvShell(n, '<p>No se pudo crear la imagen. Intenta de nuevo.</p>', '');
   }
 }
+function dataUrlBlob(u) { const i = u.indexOf(','), bin = atob(u.slice(i + 1)), a = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) a[k] = bin.charCodeAt(k); return new Blob([a], { type: (u.slice(5, i).split(';')[0]) || 'image/png' }); }
 const pvFile = () => 'Nota-' + PV.n.folio + '-' + (norm(cname(PV.n)).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cliente') + '.png';
 const pvSheet = show => { const sh = $('#pv-sheet', dlg); if (sh) sh.hidden = !show; };
 async function downloadImg() {
@@ -2442,19 +2445,21 @@ async function waChat() {
   const n = PV.n, nom = cname(n) || 'el cliente', link = waLink(n.telefono);
   const lk = qrLinkDe(n), txt = notaTexto(n) + (lk ? '\n\nSeguimiento en línea: ' + lk : '');
   const url = link ? link + '?text=' + encodeURIComponent(txt) : '';
-  if (!PV.blob) { if (url) { toast('Abriendo el chat de ' + nom + '…'); NATIVE ? (window.location.href = url) : window.open(url, '_blank', 'noopener'); } return; }
+  if (!PV.blob) { if (url) { toast('No se pudo preparar la imagen: se abre el chat solo con el texto. Usa «Compartir» para la imagen.', true); NATIVE ? (window.location.href = url) : window.open(url, '_blank', 'noopener'); } return; }
   pvSheet(false);
   const fn = pvFile();
+  /* Respaldo: el texto queda en el portapapeles por si WhatsApp no lo pone junto a la imagen. */
+  try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => { }); } catch (e) { }
   try {
     if (NATIVE && TPlug() && TPlug().sendToWhatsApp) {
       const r = await TPlug().sendToWhatsApp({ data: await blobB64(PV.blob), filename: fn, phone: link ? waDigits(n.telefono) : '', text: txt });
-      if (r && r.mode && r.mode !== 'chat') toast('Elige el chat de ' + nom + ' para enviar la nota con su imagen.');
+      toast(r && r.mode === 'chat' ? 'Si el texto no aparece junto a la imagen, pégalo: ya está copiado.' : 'Elige el chat de ' + nom + ' para enviar la nota con su imagen. El texto quedó copiado por si lo necesitas.');
       return;
     }
     const f = new File([PV.blob], fn, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [f] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
-      toast('Elige el chat de ' + nom + ' para enviar la imagen con el texto.');
-      await navigator.share({ files: [f], text: txt, title: 'Nota ' + n.folio }); return;
+      toast('Elige el chat de ' + nom + '. El texto quedó copiado por si WhatsApp no lo muestra con la imagen.');
+      await navigator.share({ files: [f], text: txt }); toast('Si el texto no aparece junto a la imagen, pégalo: ya está copiado.'); return;
     }
     let copiada = false;
     try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': PV.blob })]); copiada = true; } catch (e) { }
