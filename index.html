@@ -2069,7 +2069,7 @@ async function openPreview(n, justSaved) {
     PV.blob = await Promise.race([new Promise(r => c.toBlob(r, 'image/png')), new Promise(r => setTimeout(() => r(null), 1500))]);
     PV.url = (PV.blob && window.URL && URL.createObjectURL) ? URL.createObjectURL(PV.blob) : c.toDataURL('image/png');
     const body = (justSaved ? '<div class="hint ok" style="margin:0">' + icon('check') + '<span>Nota guardada' + (SQ.on ? (SQ.online ? '. Se sube a la nube en segundo plano.' : ' en este teléfono. Se subirá sola cuando haya internet.') : (DBH ? ' en la nube.' : ' en este dispositivo.')) + ' Ahora envíala al cliente.</span></div>' : '') +
-      '<img class="pv-img" alt="Nota de remisión ' + esc(n.folio) + '" src="' + PV.url + '"><p class="pv-tip">' + (NATIVE ? '«Compartir» te deja descargar la imagen o enviarla por otra app. «Abrir chat de WhatsApp» la manda directo al chat del cliente, ya adjunta.' : 'Toca «Compartir» para descargar la imagen o enviarla.') + '</p>';
+      '<img class="pv-img" alt="Nota de remisión ' + esc(n.folio) + '" src="' + PV.url + '"><p class="pv-tip">' + (NATIVE ? '«Compartir» te deja descargar la imagen o enviarla por otra app. «Abrir chat de WhatsApp» abre el chat del cliente con la nota escrita; para mandar la imagen usa «Compartir».' : 'Toca «Compartir» para descargar la imagen o enviarla.') + '</p>';
     const foot = '<button class="btn primary" data-act="share-img">' + icon('download') + 'Compartir</button>' +
       '<button class="btn" data-act="wa-chat">' + icon('chat') + 'Abrir chat de WhatsApp</button>' +
       '<button class="btn" data-act="copy-text">' + icon('copy') + 'Copiar texto</button>' +
@@ -2294,24 +2294,20 @@ document.addEventListener('keydown', e => {
   if (SCAN.active) e.preventDefault();
   clearTimeout(SCAN.timer); SCAN.timer = setTimeout(scanFinish, 140);
 }, true);
+const qrLinkDe = n => { const c = window.TALLERCITO_CONFIG || {}; return c.linkBase && n && n.qrToken && !n.qrRevocado ? String(c.linkBase) + encodeURIComponent(n.qrToken) : ''; };
 async function waChat() {
-  if (!PV || !PV.blob) return;
-  const d = waDigits(PV.n.telefono), fn = pvFile(), T = TPlug();
-  if (T) {
-    try {
-      const r = await T.sendToWhatsApp({ data: await blobB64(PV.blob), filename: fn, phone: d });
-      if (r && r.mode === 'chooser') toast('No se encontró WhatsApp. Elige otra app para enviarla.', true);
-      else if (r && r.mode === 'pick') toast('La nota no tiene un teléfono válido. Elige el chat en WhatsApp.');
-    } catch (e) { toast('No se pudo abrir WhatsApp.', true); }
+  if (!PV) return;
+  /* Abre directo el chat del cliente (wa.me) con la nota escrita en el mensaje; así siempre llega al chat correcto en el APK, el celular y la computadora.
+     La imagen no se puede adjuntar por enlace: para mandarla está «Compartir». Sin teléfono válido se abre el menú de compartir. */
+  const link = waLink(PV.n.telefono);
+  if (link) {
+    const url = link + '?text=' + encodeURIComponent(notaTexto(PV.n) + (qrLinkDe(PV.n) ? '\n\nSeguimiento en línea: ' + qrLinkDe(PV.n) : ''));
+    toast('Abriendo el chat de ' + (cname(PV.n) || 'WhatsApp') + '…');
+    if (NATIVE) window.location.href = url; else window.open(url, '_blank', 'noopener');
     return;
   }
-  /* Navegador: WhatsApp Web no deja adjuntar la imagen por enlace; se usa el menú de compartir si existe. */
-  try {
-    if (navigator.canShare && window.File) { const f = new File([PV.blob], fn, { type: 'image/png' }); if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Nota ' + PV.n.folio }); return; } }
-    const wa = waLink(PV.n.telefono);
-    if (wa) { window.open(wa, '_blank', 'noopener'); toast('En el navegador no se puede adjuntar la imagen. Descárgala y envíala en el chat.'); }
-    else toast('La nota no tiene un teléfono válido.', true);
-  } catch (e) { if (!(e && e.name === 'AbortError')) toast('No se pudo abrir WhatsApp.', true); }
+  toast('La nota no tiene un teléfono válido. Elige el chat al compartir.', true);
+  try { shareImg(); } catch (e) { }
 }
 async function copyText() {
   if (!PV) return; const t = notaTexto(PV.n);
