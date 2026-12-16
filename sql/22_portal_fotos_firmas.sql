@@ -1,0 +1,5 @@
+-- E7.8: el portal del QR muestra fotos y firmas (el dueño revirtió "Ninguna" el 16-dic-2026).
+-- seguimiento_qr devuelve 'fotos' (rutas) y 'firmas' (recibe/entrega -> ruta).
+-- Las imágenes las entrega la Edge Function pública `qr-foto` (verify_jwt=false): valida token (^[A-Za-z0-9_-]{24,64}$),
+-- ruta (^notas/<id>/<archivo>$), que la ruta pertenezca a esa nota y que el QR no esté revocado; usa la llave de servicio solo en el servidor.
+-- REVERSA: recrear seguimiento_qr con sql/20_portal_historial.sql y borrar la función: supabase functions delete qr-foto.

@@ -2060,15 +2060,33 @@ function layoutNota(ctx, n, draw, W, H) {
     wrapT(n.obs, W - 2 * P, 'italic 500 28px ' + FB).forEach(l => { T(l, P, y + 28, 'italic 500 28px ' + FB, '#1E1E1E'); y += 40; });
     y += 26;
   }
+  const fim = n._fi || {}, fk = [['recibe', 'FIRMA AL RECIBIR'], ['entrega', 'FIRMA AL ENTREGAR']].filter(k => fim[k[0]]);
+  if (fk.length) {
+    const bw = (W - 2 * P - 30) / 2, bh = 150;
+    fk.forEach((k, i) => {
+      const x0 = P + i * (bw + 30); T(k[1], x0, y + 16, 'italic 700 21px ' + FB, GOLD);
+      if (draw) { const im = fim[k[0]], r = Math.min(bw / im.width, bh / im.height); ctx.fillStyle = '#fff'; ctx.fillRect(x0, y + 28, bw, bh); ctx.strokeStyle = LINE; ctx.lineWidth = 2; ctx.strokeRect(x0, y + 28, bw, bh); ctx.drawImage(im, x0 + (bw - im.width * r) / 2, y + 28 + (bh - im.height * r) / 2, im.width * r, im.height * r); }
+    });
+    y += 28 + bh + 30;
+  }
   hl(y); y += 62;
   T('¡Gracias por su preferencia!', W / 2, y, '700 50px ' + FD, RED, 'center'); y += 20;
   T('Lunes a viernes de 8:00 a.m. a 6:00 p.m.', W / 2, y + 30, 'italic 500 25px ' + FB, MUT, 'center'); y += 62;
   rect(0, y, W, 22, BLUE); y += 22;
   return y;
 }
+async function firmasImg(n) {
+  const out = {}, fi = n.firmas || {};
+  for (const k of ['recibe', 'entrega']) {
+    if (!fi[k] || !fi[k].p) continue;
+    try { const u = await Promise.race([fotoURL(fi[k].p), new Promise(r => setTimeout(() => r(''), 2500))]); if (u) out[k] = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; }); } catch (e) { }
+  }
+  return out;
+}
 async function renderNotaCanvas(n) {
   try { await Promise.race([Promise.all([logoReady, document.fonts.load('700 40px "Barlow Condensed"'), document.fonts.load('italic 500 28px Cabin'), document.fonts.load('italic 600 28px Cabin'), document.fonts.load('italic 700 28px Cabin')]), new Promise(r => setTimeout(r, 900))]); } catch (e) { }
   try { await Promise.race([loadBrandImgs((n.maquinas || []).map(m => m.marca)), new Promise(r => setTimeout(r, 1200))]); } catch (e) { }
+  n = Object.assign({}, n, { _fi: await firmasImg(n) });
   const W = 1080;
   const c0 = document.createElement('canvas'); c0.width = W; c0.height = 10;
   const h = Math.ceil(layoutNota(c0.getContext('2d'), n, false, W, 0));
