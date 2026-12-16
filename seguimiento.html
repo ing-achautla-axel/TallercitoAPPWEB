@@ -23,6 +23,7 @@ main{max-width:520px;margin:0 auto;padding:16px;display:flex;flex-direction:colu
 .row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid #eee}.row:first-of-type{border-top:0}
 .maq{font-weight:700;margin-top:10px}.num{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
 .tot{font-size:18px;font-weight:700}.err{text-align:center;padding:40px 16px}
+.tl{list-style:none;margin:8px 0 0;padding:0}.tl li{position:relative;padding:0 0 14px 22px;border-left:2px solid #d9d6cc;margin-left:6px}.tl li:last-child{border-left-color:transparent;padding-bottom:0}.tl li:before{content:'';position:absolute;left:-7px;top:3px;width:12px;height:12px;border-radius:50%;background:#1f7a3d;border:2px solid #fff;box-shadow:0 0 0 1px #1f7a3d}.tl li.now:before{background:#c77d0a;box-shadow:0 0 0 1px #c77d0a}.tl b{display:block}.tl span{color:#5b5b57;font-size:14px}
 footer{text-align:center;color:#6b6b66;font-size:13px;padding:0 16px 24px}
 </style>
 </head>
@@ -68,10 +69,19 @@ footer{text-align:center;color:#6b6b66;font-size:13px;padding:0 16px 24px}
     var tr = el('div', 'row tot'); tr.appendChild(el('span', '', 'Total')); tr.appendChild(el('span', 'num', money(d.total))); c.appendChild(tr);
     var pr = el('div', 'row'); pr.appendChild(el('span', '', 'Abonos')); pr.appendChild(el('span', 'num', money(d.pagado))); c.appendChild(pr);
     var rr = el('div', 'row tot'); rr.appendChild(el('span', '', d.resta > 0 ? 'Resta por pagar' : 'Pagada')); rr.appendChild(el('span', 'num', d.resta > 0 ? money(d.resta) : '✓')); c.appendChild(rr);
+    var tl = linea(d, et); if (tl) { c.appendChild(el('div', 'maq', 'Avance')); c.appendChild(tl); }
     if (d.obs) c.appendChild(el('p', 'sub', 'Observaciones: ' + d.obs));
     if (d.garantia_dias > 0) c.appendChild(el('p', 'sub', 'Garantía: ' + d.garantia_dias + ' días a partir de la entrega.'));
     m.appendChild(c);
     negocio(d.negocio);
+  }
+  function hora(t) { var x = new Date(t); if (isNaN(x)) return ''; return x.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) + ', ' + x.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }); }
+  function linea(d, et) {
+    var nom = {}; et.forEach(function (e) { nom[e.id] = e.nombre; });
+    var h = (Array.isArray(d.historial) ? d.historial : []).filter(function (x) { return x && nom[x.e] && x.t; });
+    var ul = el('ul', 'tl'), li = el('li', h.length ? '' : 'now'); li.appendChild(el('b', '', 'Recibida')); li.appendChild(el('span', '', fecha(d.fecha))); ul.appendChild(li);
+    h.forEach(function (x, i) { var l = el('li', i === h.length - 1 && d.estado !== 'entregada' && d.estado.indexOf('garantia') !== 0 ? 'now' : ''); l.appendChild(el('b', '', nom[x.e])); l.appendChild(el('span', '', hora(x.t))); ul.appendChild(l); });
+    return ul.children.length > 1 ? ul : null;
   }
   function httpsOk(u) { return typeof u === 'string' && /^https:\/\/[^\s<>"']{3,200}$/i.test(u); }
   function enlace(href, txt) { var a = el('a', '', txt); a.href = href; a.rel = 'noopener noreferrer'; a.target = '_blank'; return a; }

@@ -1,0 +1,2 @@
+-- Fase 7: seguimiento_qr agrega 'historial' (etapa y fecha, sin nombres de personal).
+-- REVERSA: recrear seguimiento_qr con la definición de sql/17_qr_info_negocio.sql (sin la clave 'historial').
