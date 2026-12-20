@@ -14,7 +14,7 @@ jobs:
       name: github-pages
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir _site && cp -r index.html seguimiento.html qr.js etiqueta.js sw.js config.js manifest.webmanifest fonts.css fonts icons brands _site/
+      - run: mkdir _site && cp -r index.html seguimiento.html qr.js etiqueta.js portal-admin.js sw.js config.js manifest.webmanifest fonts.css fonts icons brands _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }

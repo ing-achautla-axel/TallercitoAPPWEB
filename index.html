@@ -915,7 +915,7 @@ html,body{overflow-x:clip}
         <section class="view" id="v-clientes" aria-label="Clientes" hidden>
           <div class="page-head">
             <h1 class="h-page">Clientes</h1>
-            <button class="btn primary sm only-edit" data-act="new-client"><svg class="i"><use href="#i-plus"/></svg>Nuevo cliente</button>
+            <span style="display:flex;gap:8px"><button class="btn sm only-admin" data-act="pt-panel"><svg class="i"><use href="#i-users"/></svg>Mi Taller</button><button class="btn primary sm only-edit" data-act="new-client"><svg class="i"><use href="#i-plus"/></svg>Nuevo cliente</button></span>
           </div>
           <div class="grid2">
             <div class="searchbox"><svg class="i"><use href="#i-search"/></svg><input type="search" id="c-q" placeholder="Buscar cliente" aria-label="Buscar clientes" autocomplete="off"></div>
@@ -2694,10 +2694,12 @@ function openFicha(id) {
     '<div class="kpi"><b class="num">' + money(ns.length ? gasto / ns.length : 0) + '</b><span>Promedio por visita</span></div><div class="kpi"><b class="num"' + (saldo > 0 ? ' style="color:var(--brand)"' : '') + '>' + money(saldo) + '</b><span>Por cobrar</span></div></div>' +
     '<div class="view" style="gap:8px"><span class="lbl">Máquinas</span>' + (maq.length ? maq.map(m => { const mo = mesesDesde(m.ultima); return '<div class="mrow"><span>' + dotHTML(m.marca) + esc(maqNom(m)) + '<br><small>' + m.n + (m.n === 1 ? ' servicio' : ' servicios') + ' · último ' + esc(fmtDate(m.ultima, { day: 'numeric', month: 'short', year: 'numeric' })) + '</small></span>' + (mo >= CRM.MANT_MIN && mo <= CRM.MANT_MAX ? '<span class="due">Toca mantenimiento</span>' : '') + '</div>'; }).join('') : '<span class="sub">Todavía no hay servicios de máquinas.</span>') + '</div>' +
     '<div class="view" style="gap:8px"><span class="lbl">Historial</span>' + (ns.length ? '<div class="hist-mini">' + ns.slice(0, 20).map(n => '<button data-act="view-note" data-id="' + n.id + '"><span><b class="num">' + esc(n.folio) + '</b> · ' + esc(fmtDate(n.fecha)) + ' · ' + (estOf(n) === 'entregado' ? 'Entregada' : 'En proceso') + '</span><b class="num">' + money(n.total) + '</b></button>').join('') + '</div>' : '<span class="sub">Todavía no tiene notas.</span>') + '</div>' +
+    '<div id="fx-portal" class="only-admin"></div>' +
     ((c.contactos || []).length ? '<div class="view" style="gap:6px"><span class="lbl">Contactos hechos</span><div class="clog">' + (c.contactos || []).slice(-8).reverse().map(x => '<span>' + esc(fmtDate(x.f, { day: 'numeric', month: 'short', year: 'numeric' })) + ' · ' + (x.t === 'seg' ? 'Seguimiento tras entrega' : 'Aviso de mantenimiento') + '</span>').join('') + '</div></div>' : '');
   const wa = waLink(c.telefono);
   openDlg('ficha', dlgShell('Ficha del cliente', body, (wa ? '<a class="btn" href="' + esc(wa) + '" target="_blank" rel="noopener">' + icon('chat') + 'WhatsApp</a>' : '') +
     '<button class="btn soft only-edit" data-act="ficha-note">' + icon('nota') + 'Nueva nota</button><button class="btn primary only-edit" data-act="ficha-edit">Editar</button>'), { onClose: () => { FD = null; } });
+  if (window.TP_PORTAL) window.TP_PORTAL.ficha(id);
 }
 let FD = null;
 
@@ -4234,5 +4236,9 @@ function countUp(el) {
 let cuT = 0;
 new MutationObserver(() => { clearTimeout(cuT); cuT = setTimeout(() => document.querySelectorAll('.hero b,.kpi b').forEach(countUp), 60); }).observe(document.body, { childList: true, subtree: true });
 
+/* Puente para portal-admin.js (portal del cliente «Mi Taller»). */
+window.TP_API = { S, openFicha, esc, icon, toast, openDlg, closeDlg, dlgShell, confirmBox, isAdmin, sbAuthed, waLink, fmtTel, fmtDate, money, digits, firstName, get DLG() { return DLG; }, SUPABASE, session: () => SESSION, TAGS: typeof TAGS !== 'undefined' ? TAGS : [] };
+
 })();
-</script></body></html>
+</script>
+<script src="portal-admin.js?v=20261220"></script></body></html>

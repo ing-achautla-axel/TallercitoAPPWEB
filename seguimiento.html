@@ -78,6 +78,24 @@ footer{text-align:center;color:#6b6b66;font-size:13px;padding:0 16px 24px}
     m.appendChild(c);
     if (d.entregada) encuesta(d);
     negocio(d.negocio);
+    avisos();
+    miTaller();
+  }
+  function avisos() {
+    fetch(C.url + '/rest/v1/rpc/avisos_publicos', { method: 'POST', headers: { apikey: C.anonKey, Authorization: 'Bearer ' + C.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_lugar: 'qr' }), cache: 'no-store', referrerPolicy: 'no-referrer' })
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (l) {
+        if (!Array.isArray(l) || !l.length) return;
+        var c = el('div', 'card'); c.appendChild(el('div', 'maq', 'Avisos del taller'));
+        l.slice(0, 3).forEach(function (a) { c.appendChild(el('strong', '', a.titulo)); if (a.cuerpo) c.appendChild(el('p', 'sub', a.cuerpo)); if (httpsOk(a.enlace)) { var p = el('p', 'sub'); p.appendChild(enlace(a.enlace, 'Ver más')); c.appendChild(p); } });
+        m.insertBefore(c, m.lastChild);
+      }).catch(function () { });
+  }
+  function miTaller() {
+    if (!httpsOk(C.portalUrl)) return;
+    var c = el('div', 'card'); c.appendChild(el('strong', '', 'Mi Taller'));
+    c.appendChild(el('p', 'sub', 'Si el taller te dio tu PIN, entra con tu número para ver todas tus máquinas, notas y garantías.'));
+    var p = el('p', ''); p.appendChild(enlace(C.portalUrl, 'Entrar a Mi Taller')); c.appendChild(p); m.appendChild(c);
   }
   function encuesta(d) {
     var b = el('div', 'card'); b.appendChild(el('strong', '', '¿Cómo te atendimos?'));
