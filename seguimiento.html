@@ -80,6 +80,7 @@ footer{text-align:center;color:#6b6b66;font-size:13px;padding:0 16px 24px}
     negocio(d.negocio);
     avisos();
     miTaller();
+    legal();
   }
   function avisos() {
     fetch(C.url + '/rest/v1/rpc/avisos_publicos', { method: 'POST', headers: { apikey: C.anonKey, Authorization: 'Bearer ' + C.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_lugar: 'qr' }), cache: 'no-store', referrerPolicy: 'no-referrer' })
@@ -96,6 +97,14 @@ footer{text-align:center;color:#6b6b66;font-size:13px;padding:0 16px 24px}
     var c = el('div', 'card'); c.appendChild(el('strong', '', 'Mi Taller'));
     c.appendChild(el('p', 'sub', 'Si el taller te dio tu PIN, entra con tu número para ver todas tus máquinas, notas y garantías.'));
     var p = el('p', ''); p.appendChild(enlace(C.portalUrl, 'Entrar a Mi Taller')); c.appendChild(p); m.appendChild(c);
+  }
+  function legal() {
+    var base = String(C.portalUrl || '').replace(/mi-taller\/?$/, '');
+    if (!httpsOk(base)) return;
+    var p = el('p', 'sub', 'EL TALLERCITO usa los datos de esta nota para darte el servicio, la garantía y el seguimiento. ');
+    p.appendChild(enlace(base + 'aviso-de-privacidad.html', 'Aviso de privacidad')); p.appendChild(document.createTextNode(' y '));
+    p.appendChild(enlace(base + 'terminos.html', 'Términos y condiciones')); p.appendChild(document.createTextNode('.'));
+    m.appendChild(p);
   }
   function encuesta(d) {
     var b = el('div', 'card'); b.appendChild(el('strong', '', '¿Cómo te atendimos?'));
