@@ -122,8 +122,13 @@
       '<div class="field"><label for="pa-t">Título</label><input id="pa-t" data-pf="titulo" maxlength="80" value="' + esc(f.titulo) + '" placeholder="Cerramos el 25 de diciembre"></div>' +
       '<div class="field"><label for="pa-c">Texto</label><textarea id="pa-c" data-pf="cuerpo" maxlength="600" rows="4" placeholder="Opcional">' + esc(f.cuerpo) + '</textarea></div>' +
       '<div class="grid2"><div class="field"><label for="pa-d">Desde</label><input id="pa-d" type="date" data-pf="desde" value="' + esc(f.desde) + '"></div><div class="field"><label for="pa-h">Hasta (opcional)</label><input id="pa-h" type="date" data-pf="hasta" value="' + esc(f.hasta || '') + '"></div></div>' +
-      '<div class="field"><label for="pa-i">Imagen (enlace https, opcional)</label><input id="pa-i" data-pf="imagen" inputmode="url" value="' + esc(f.imagen || '') + '" placeholder="https://…"></div>' +
-      '<div class="field"><label for="pa-e">Botón con enlace (opcional)</label><input id="pa-e" data-pf="enlace" inputmode="url" value="' + esc(f.enlace || '') + '" placeholder="https://…"></div>' +
+      '<div class="field"><label for="pa-e">Botón con enlace (opcional)</label><input id="pa-e" data-pf="enlace" inputmode="url" value="' + esc(f.enlace || '') + '" placeholder="https://www.facebook.com/…"></div>' +
+      '<div class="field"><span class="lbl">Imagen o portada (opcional)</span><div style="display:flex;gap:12px;align-items:center">' +
+      (okUrl(f.imagen) ? '<img class="pt-thumb" style="width:160px" src="' + esc(f.imagen) + '" alt="Imagen del aviso">' : '<span class="pt-thumb" style="width:160px"></span>') +
+      '<div class="view" style="gap:6px"><button class="btn sm soft" data-act="pt-av-buscar"' + (f.buscando ? ' disabled' : '') + '>' + (f.buscando ? 'Buscando portada…' : 'Usar portada del enlace') + '</button>' +
+      '<label class="btn sm soft" for="pa-file">' + icon('upload') + 'Subir imagen</label><input id="pa-file" type="file" accept="image/*" hidden>' +
+      (f.imagen ? '<button class="btn sm" data-act="pt-av-sinimg">Quitar imagen</button>' : '') + '</div></div>' +
+      '<p class="sub">La portada se toma del enlace de Facebook, YouTube o TikTok. Para otros enlaces, sube la imagen.</p></div>' +
       '<div class="field"><span class="lbl">Dónde se ve</span><div class="pt-checks"><label><input type="checkbox" data-pf="en_portal"' + (f.en_portal ? ' checked' : '') + '>Mi Taller</label>' +
       (f.audiencia === 'todos' ? '<label><input type="checkbox" data-pf="en_sitio"' + (f.en_sitio ? ' checked' : '') + '>Sitio web</label><label><input type="checkbox" data-pf="en_qr"' + (f.en_qr ? ' checked' : '') + '>Página del QR</label>' : '') + '</div></div>' +
       '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="pt-cancel">Cancelar</button><button class="btn primary" data-act="pt-av-save">Guardar aviso</button></div></div>';
@@ -171,19 +176,22 @@
       '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="pt-cancel">Cancelar</button><button class="btn primary" data-act="pt-co-save">Guardar</button></div></div>';
   }
   const platDe = u => { try { const h = new URL(u).hostname; return /(^|\.)(youtube\.com|youtu\.be)$/.test(h) ? 'youtube' : /(^|\.)tiktok\.com$/.test(h) ? 'tiktok' : /(^|\.)(facebook\.com|fb\.watch)$/.test(h) ? 'facebook' : 'otro'; } catch (e) { return 'otro'; } };
-  async function buscarPortada() {
-    const f = P.form; if (!okUrl(f.url)) { toast('Pega un enlace que empiece con https://', true); return; }
+  /* Busca la portada de un enlace (YouTube, TikTok o Facebook) y la guarda en el campo indicado del formulario. */
+  async function buscarPortada(campoUrl, campoImg) {
+    const f = P.form, url = String(f[campoUrl] || '').trim();
+    if (!okUrl(url)) { toast('Primero pega un enlace que empiece con https://', true); return; }
+    if (platDe(url) === 'otro') { toast('La portada automática funciona con Facebook, YouTube y TikTok. Sube la imagen.', true); return; }
     f.buscando = true; pintar();
     try {
-      const r = await sbAuthed('/functions/v1/contenido-portada', { method: 'POST', body: JSON.stringify({ url: f.url }), timeout: 25000 });
-      f.plataforma = (r && r.plataforma) || platDe(f.url);
-      if (r && r.portada) f.portada = r.portada;
-      if (r && r.titulo && !String(f.titulo || '').trim()) f.titulo = r.titulo;
+      const r = await sbAuthed('/functions/v1/contenido-portada', { method: 'POST', body: JSON.stringify({ url }), timeout: 25000 });
+      if (campoImg === 'portada') f.plataforma = (r && r.plataforma) || platDe(url);
+      if (r && r.portada) f[campoImg] = r.portada;
+      if (r && r.titulo && !String(f.titulo || '').trim()) f.titulo = String(r.titulo).slice(0, campoImg === 'portada' ? 100 : 80);
       toast(r && r.portada ? 'Portada lista' : 'No se encontró la portada; puedes subirla tú.', !(r && r.portada));
     } catch (e) { sinRed(e); }
     f.buscando = false; pintar();
   }
-  async function subirPortada(file) {
+  async function subirPortada(file, campo) {
     if (!file || !/^image\//.test(file.type)) return;
     try {
       const img = await createImageBitmap(file);
@@ -192,7 +200,7 @@
       const blob = await new Promise(r => cv.toBlob(r, 'image/webp', 0.82));
       const ruta = 'manual/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)) + '.webp';
       await sbAuthed('/storage/v1/object/portadas/' + ruta, { method: 'POST', body: blob, headers: { 'Content-Type': 'image/webp', 'x-upsert': 'false' }, timeout: 30000 });
-      P.form.portada = A.SUPABASE.url.replace(/\/+$/, '') + '/storage/v1/object/public/portadas/' + ruta; pintar(); toast('Portada subida');
+      P.form[campo || 'portada'] = A.SUPABASE.url.replace(/\/+$/, '') + '/storage/v1/object/public/portadas/' + ruta; pintar(); toast('Imagen subida');
     } catch (e) { sinRed(e); }
   }
   async function guardarContenido() {
@@ -269,7 +277,9 @@
     else if (a === 'pt-av-del') confirmBox('Se eliminará este aviso.', 'Eliminar', () => rest('avisos?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }).then(() => cargar('avisos'), sinRed));
     else if (a === 'pt-co-new') { P.form = { url: '', titulo: '', descripcion: '', marcasTxt: '', orden: '0', publicado: true, portada: '', plataforma: '' }; pintar(); }
     else if (a === 'pt-co-edit') { const x = P.contenidos.find(v => String(v.id) === id); if (x) { P.form = Object.assign({}, x, { marcasTxt: (x.marcas || []).join(', '), orden: String(x.orden || 0), portada: x.portada || '' }); pintar(); } }
-    else if (a === 'pt-co-buscar') buscarPortada();
+    else if (a === 'pt-co-buscar') buscarPortada('url', 'portada');
+    else if (a === 'pt-av-buscar') buscarPortada('enlace', 'imagen');
+    else if (a === 'pt-av-sinimg') { P.form.imagen = ''; pintar(); }
     else if (a === 'pt-co-sinport') { P.form.portada = ''; pintar(); }
     else if (a === 'pt-co-save') guardarContenido();
     else if (a === 'pt-co-del') confirmBox('Se eliminará este contenido de Aprende.', 'Eliminar', () => rest('contenidos?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }).then(() => cargar('aprende'), sinRed));
@@ -280,7 +290,8 @@
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.dataset && t.dataset.pf && P.form && A.DLG && A.DLG.type === 'portal') { P.form[t.dataset.pf] = leer(t); if (t.dataset.pf === 'audiencia') pintar(); }
-    else if (t.id === 'pc-file' && t.files && t.files[0]) subirPortada(t.files[0]);
+    else if (t.id === 'pc-file' && t.files && t.files[0]) subirPortada(t.files[0], 'portada');
+    else if (t.id === 'pa-file' && t.files && t.files[0]) subirPortada(t.files[0], 'imagen');
     else if (t.dataset && t.dataset.compat) guardarCompat(t.dataset.compat, t.value);
   });
 

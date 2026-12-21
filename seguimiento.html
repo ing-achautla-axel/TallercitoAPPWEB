@@ -88,7 +88,7 @@ footer{text-align:center;color:#6b6b66;font-size:13px;padding:0 16px 24px}
       .then(function (l) {
         if (!Array.isArray(l) || !l.length) return;
         var c = el('div', 'card'); c.appendChild(el('div', 'maq', 'Avisos del taller'));
-        l.slice(0, 3).forEach(function (a) { c.appendChild(el('strong', '', a.titulo)); if (a.cuerpo) c.appendChild(el('p', 'sub', a.cuerpo)); if (httpsOk(a.enlace)) { var p = el('p', 'sub'); p.appendChild(enlace(a.enlace, 'Ver más')); c.appendChild(p); } });
+        l.slice(0, 3).forEach(function (a) { if (httpsOk(a.imagen) && a.imagen.indexOf(C.url) === 0) { var im = el('img'); im.src = a.imagen; im.alt = ''; im.loading = 'lazy'; im.style.cssText = 'width:100%;max-width:420px;display:block;margin:8px 0'; c.appendChild(im); } c.appendChild(el('strong', '', a.titulo)); if (a.cuerpo) c.appendChild(el('p', 'sub', a.cuerpo)); if (httpsOk(a.enlace)) { var p = el('p', 'sub'); p.appendChild(enlace(a.enlace, 'Ver más')); c.appendChild(p); } });
         m.insertBefore(c, m.lastChild);
       }).catch(function () { });
   }
